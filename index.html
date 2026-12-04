@@ -28,6 +28,10 @@ legend{font-weight:700;padding:0 4px}
 #estado{padding:12px 0;font-weight:700;overflow-wrap:anywhere}
 #estado.ok{color:#14652f}#estado.erro{color:#a4161a}
 .nota{font-size:13px;color:#4a5b70;margin:6px 0 0}
+.mat{border:1px solid #d5dde6;border-radius:8px;padding:8px 10px;margin:8px 0;background:#f8fafc}
+.mat .lin{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+.mat label{margin:6px 0}
+.rem{background:#fff;color:#a4161a;border:1px solid #a4161a;min-height:36px;padding:6px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -63,6 +67,12 @@ legend{font-weight:700;padding:0 4px}
 <label>Relato<textarea name="requestNarrative" maxlength="4000"></textarea></label>
 <label>Situação constatada<textarea name="findings" maxlength="4000"></textarea></label>
 <label>Parecer preliminar<textarea name="technicalOpinion" maxlength="4000"></textarea></label>
+<fieldset><legend>Material de ajuda humanitária</legend>
+<label>Situação da entrega<select id="entrega"><option>Não se aplica</option><option>Entregue no ato</option><option>A entregar</option></select></label>
+<div id="mats"></div>
+<button type="button" id="addmat" class="sec">+ Adicionar material</button>
+<p class="nota">Ex.: lona, telhas, cesta básica. Informe item e quantidade.</p>
+</fieldset>
 <label>Fotos (até 14)<input id="fotos" type="file" accept="image/*" multiple></label>
 <button type="submit" id="enviar">Enviar vistoria</button>
 <p class="nota">Os dados são gravados na pasta da Defesa Civil para revisão técnica.</p>
@@ -75,6 +85,14 @@ const CHAVE=new URLSearchParams(location.search).get('chave')||'';
 const form=document.getElementById('f'),estado=document.getElementById('estado'),botao=document.getElementById('enviar');
 const gps=document.getElementById('gps'),gpsStatus=document.getElementById('gps-status'),link=form.elements.locationLink;
 let id=crypto.randomUUID(),linkAuto=true;
+const ITENS={'Lona plástica':'m²','Telha de fibrocimento':'un','Cumeeira':'un','Prego/parafuso para telha':'kg','Cesta básica':'un','Colchão':'un','Cobertor':'un','Kit de higiene':'un','Kit de limpeza':'un','Água potável':'L','Outro':'un'};
+const mats=document.getElementById('mats'),entrega=document.getElementById('entrega');
+function novoMat(){const d=document.createElement('div');d.className='mat';
+ d.innerHTML='<div class="lin"><label>Item<select data-k="item">'+Object.keys(ITENS).map(k=>'<option>'+k+'</option>').join('')+'</select></label><label>Quantidade<input data-k="qty" type="number" inputmode="decimal" min="0" step="any"></label></div><div class="lin"><label>Detalhe (medida, tipo)<input data-k="detail" maxlength="150" placeholder="Ex.: 2,44 x 1,10 m"></label><label>Unidade<input data-k="unit" maxlength="20" value="un"></label></div><button type="button" class="rem">Remover item</button>';
+ const sel=d.querySelector('[data-k=item]'),un=d.querySelector('[data-k=unit]');sel.onchange=()=>{un.value=ITENS[sel.value]||'un'};sel.onchange();
+ d.querySelector('.rem').onclick=()=>d.remove();mats.appendChild(d);if(entrega.value==='Não se aplica')entrega.value='Entregue no ato';d.querySelector('[data-k=qty]').focus()}
+document.getElementById('addmat').onclick=novoMat;
+function lerMats(){return[...mats.querySelectorAll('.mat')].map(d=>{const g=k=>d.querySelector('[data-k='+k+']').value.trim();return{item:g('item'),qty:Number(g('qty').replace(',','.')),unit:g('unit'),detail:g('detail')}}).filter(m=>m.item&&m.qty)}
 function msg(t,c){estado.textContent=t;estado.className=c||''}
 function setDate(){const n=new Date();form.elements.date.value=new Date(n-n.getTimezoneOffset()*60000).toISOString().slice(0,10)}
 setDate();
@@ -104,11 +122,12 @@ form.onsubmit=async ev=>{
   const arqs=[...document.getElementById('fotos').files];
   if(arqs.length>14)throw Error('Selecione até 14 fotos.');
   const photos=[];for(const a of arqs)photos.push(await foto(a));
-  const dados={...Object.fromEntries(new FormData(form)),photos,id};
+  const vazios=[...mats.querySelectorAll('.mat')].filter(d=>!(Number(d.querySelector('[data-k=qty]').value)>0));if(vazios.length)throw Error('Informe a quantidade de cada material ou remova o item.');
+  const dados={...Object.fromEntries(new FormData(form)),photos,id,materials:lerMats(),deliveryStatus:entrega.value};
   const r=await fetch(URL_ENVIO,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({chave:CHAVE,dados})});
   const j=await r.json();
   if(!j.ok)throw Error(j.erro||'Falha no envio.');
-  form.reset();gpsStatus.textContent='Você também pode digitar as coordenadas.';setDate();id=crypto.randomUUID();linkAuto=true;
+  form.reset();mats.innerHTML='';gpsStatus.textContent='Você também pode digitar as coordenadas.';setDate();id=crypto.randomUUID();linkAuto=true;
   msg('Vistoria recebida para revisão. Protocolo: '+j.protocolo,'ok');
  }catch(e){msg((e&&e.message&&e.message!=='Failed to fetch')?e.message:'Falha no envio. Verifique a internet e tente novamente com esta ficha aberta.','erro')}
  finally{botao.disabled=!CHAVE;window.scrollTo(0,0)}

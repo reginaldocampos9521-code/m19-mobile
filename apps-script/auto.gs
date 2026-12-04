@@ -7,7 +7,7 @@ const M19 = {
   STATUS: ['Pendente de revisão', 'Aprovado', 'Complementar', 'Refazer', 'Arquivado', 'Cancelado'],
   CABEC: ['Protocolo', 'Recebido em', 'Data da vistoria', 'Vistoriador', 'Tipo', 'Endereço', 'Bairro/localidade',
     'Solicitante', 'Situação', 'Observações da revisão', 'Revisor', 'Data da revisão',
-    'Auto (Doc)', 'Auto (PDF)', 'Fotos', 'Registro (JSON)', 'ID interno'],
+    'Auto (Doc)', 'Auto (PDF)', 'Fotos', 'Registro (JSON)', 'ID interno', 'Material', 'Situação da entrega'],
   LOGOS: 'https://reginaldocampos9521-code.github.io/m19-mobile/',
   AZUL: '#1f2f6b', CINZA: '#eef2f7', BORDA: '#b9c4d2', W: 493
 };
@@ -44,7 +44,10 @@ function configurarM19() {
   props.setProperty('M19_FOTOS', fotos.getId());
   if (!props.getProperty('M19_MODELO')) props.setProperty('M19_MODELO', criarModelo_(autos));
   let ss;
-  if (props.getProperty('M19_PLANILHA')) ss = SpreadsheetApp.openById(props.getProperty('M19_PLANILHA'));
+  if (props.getProperty('M19_PLANILHA')) {
+    ss = SpreadsheetApp.openById(props.getProperty('M19_PLANILHA'));
+    ss.getSheetByName('Controle').getRange(1, 1, 1, M19.CABEC.length).setValues([M19.CABEC]).setFontWeight('bold').setBackground(M19.AZUL).setFontColor('#ffffff');
+  }
   else {
     ss = SpreadsheetApp.create('M19 – Controle de Vistorias');
     DriveApp.getFileById(ss.getId()).moveTo(raiz);
@@ -126,7 +129,8 @@ function processarVistoria_(r, arqJson) {
   doc.saveAndClose();
   const pdf = m19Pdf_(doc.getId(), r, 'Pendente de revisão', cfg);
   cfg.sh.appendRow([r.protocolo, new Date(), m19Data_(r.date), r.technician, r.kind, r.address, r.district, r.requester,
-    'Pendente de revisão', '', '', '', doc.getUrl(), pdf.getUrl(), pastaFotos.getUrl(), arqJson.getUrl(), r.id]);
+    'Pendente de revisão', '', '', '', doc.getUrl(), pdf.getUrl(), pastaFotos.getUrl(), arqJson.getUrl(), r.id,
+    m19MatTexto_(r), r.deliveryStatus || 'Não se aplica']);
   return { doc: doc.getUrl(), pdf: pdf, planilha: cfg.ss.getUrl() };
 }
 
@@ -234,7 +238,23 @@ function m19Render_(doc, r, rev, fotos) {
   m19Kv_(b, [['Nome', r.technician], ['Cargo', r.inspectorRole], ['Matrícula', r.inspectorRegistration]]);
   m19Secao_(b, '5. Situação constatada'); m19Caixa_(b, [r.findings || ''], null, null, false);
   m19Secao_(b, '6. Parecer preliminar'); m19Caixa_(b, [r.technicalOpinion || ''], null, null, false);
-  m19Secao_(b, '7. Revisão técnica');
+  m19Secao_(b, '7. Material de ajuda humanitária');
+  const ms = r.materials || [];
+  m19Kv_(b, [['Situação da entrega', r.deliveryStatus || 'Não se aplica']]);
+  if (ms.length) {
+    m19Esp_(b, 3);
+    const tm = b.appendTable([['Item', 'Quantidade', 'Unidade', 'Detalhe']].concat(ms.map(function (m) {
+      return [m.item, String(m.qty).replace('.', ','), m.unit || '', m.detail || ''];
+    })));
+    tm.setBorderColor(M19.BORDA).setBorderWidth(0.75);
+    [0.38, 0.16, 0.14, 0.32].forEach(function (f, i) { tm.setColumnWidth(i, M19.W * f); });
+    for (let i = 0; i < tm.getNumRows(); i++) for (let j = 0; j < 4; j++) {
+      const c = tm.getCell(i, j); c.setPaddingTop(2).setPaddingBottom(2).setPaddingLeft(5);
+      c.editAsText().setFontFamily('Arial').setFontSize(9.5).setBold(i === 0).setItalic(false).setForegroundColor('#111111');
+      if (i === 0) c.setBackgroundColor(M19.CINZA);
+    }
+  }
+  m19Secao_(b, '8. Revisão técnica');
   m19Kv_(b, [['Situação', rev.situacao], ['Observações da revisão', rev.obs], ['Responsável pela revisão', rev.revisor],
     ['Cargo', rev.cargo], ['Registro profissional / matrícula', rev.registro], ['Data da revisão', rev.data]]);
   const assRev = rev.revisor
@@ -258,7 +278,7 @@ function m19Render_(doc, r, rev, fotos) {
 
   if (fotos && fotos.length) {
     b.appendPageBreak();
-    m19Secao_(b, '8. Registro fotográfico (' + fotos.length + (fotos.length === 1 ? ' foto)' : ' fotos)'));
+    m19Secao_(b, '9. Registro fotográfico (' + fotos.length + (fotos.length === 1 ? ' foto)' : ' fotos)'));
     const tf = b.appendTable(); tf.setBorderWidth(0);
     for (let i = 0; i < fotos.length; i += 2) {
       const row = tf.appendTableRow();
@@ -337,4 +357,8 @@ function testeAutoM19() {
   docC.saveAndClose();
   const pdf2 = m19Pdf_(doc.getId(), r, 'TESTE Complementar', cfg);
   Logger.log('Doc: ' + doc.getUrl()); Logger.log('PDF pendente: ' + pdf.getUrl()); Logger.log('PDF complementar: ' + pdf2.getUrl());
+}
+
+function m19MatTexto_(r) {
+  return (r.materials || []).map(function (m) { return m.item + ': ' + String(m.qty).replace('.', ',') + ' ' + (m.unit || '') + (m.detail ? ' (' + m.detail + ')' : ''); }).join('; ');
 }

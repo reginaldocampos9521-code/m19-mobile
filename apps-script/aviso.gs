@@ -10,6 +10,8 @@ function avisar_(r, arq, auto) {
     ['Endereço', r.address], ['Bairro/localidade', r.district],
     ['Solicitante', r.requester], ['Telefone', r.requestPhone],
     ['Situação constatada', r.findings], ['Parecer preliminar', r.technicalOpinion],
+    ['Material', (typeof m19MatTexto_ === 'function' ? m19MatTexto_(r) : '') || 'Nenhum'],
+    ['Situação da entrega', r.deliveryStatus || 'Não se aplica'],
     ['Fotos', (r.photos || []).length]
   ];
   const links = [];
