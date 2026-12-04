@@ -31,6 +31,14 @@ legend{font-weight:700;padding:0 4px}
 .mat{border:1px solid #d5dde6;border-radius:8px;padding:8px 10px;margin:8px 0;background:#f8fafc}
 .mat .lin{display:grid;grid-template-columns:2fr 1fr;gap:8px}
 .mat label{margin:6px 0}
+.tipo{display:grid;gap:8px;margin:4px 0 6px}
+.tipo label{display:flex;gap:10px;align-items:flex-start;border:1px solid #aab9c8;border-radius:8px;padding:10px;margin:0;font-weight:600;background:#fff}
+.tipo label small{font-weight:400;color:#4a5b70}
+.tipo input{width:auto;margin:3px 0 0;flex:none}
+.tipo label:has(input:checked){border-color:#1f2f6b;background:#eef2fb}
+.chk{display:flex;gap:10px;align-items:center;font-weight:600}.chk input{width:auto;margin:0;flex:none}
+.oculto{display:none}
+.achado{background:#eef2fb;border:1px solid #1f2f6b;border-radius:8px;padding:10px;margin:8px 0;font-size:15px}
 .rem{background:#fff;color:#a4161a;border:1px solid #a4161a;min-height:36px;padding:6px;margin-top:6px}
 </style>
 </head>
@@ -44,6 +52,19 @@ legend{font-weight:700;padding:0 4px}
 <h2>Enviar vistoria</h2>
 <div id="estado" role="status" aria-live="polite"></div>
 <form id="f" novalidate>
+<fieldset><legend>Tipo de registro</legend>
+<div class="tipo">
+<label><input type="radio" name="recordType" value="primeiro" checked><span>Primeiro atendimento<br><small>Atendimento emergencial no local (ex.: entrega de lona). Abre um protocolo novo.</small></span></label>
+<label><input type="radio" name="recordType" value="complemento"><span>Complemento de atendimento<br><small>Nova visita a um atendimento já aberto (ex.: entrega de telhas, madeira, cesta básica). Usa o mesmo protocolo.</small></span></label>
+<label><input type="radio" name="recordType" value="vistoria"><span>Vistoria técnica completa<br><small>Vistoria em visita única, enviada direto para revisão técnica.</small></span></label>
+</div>
+<div id="boxProt" class="oculto">
+<label>Protocolo do atendimento<input id="refProtocol" placeholder="M19-2026-0001" autocapitalize="characters" maxlength="20"></label>
+<button type="button" id="buscar" class="sec">Buscar atendimento</button>
+<div id="achado" class="achado oculto" role="status"></div>
+</div>
+</fieldset>
+<p class="nota" id="lembrete" style="display:none">Seus dados foram preenchidos automaticamente. <a href="#" id="esquecer">Não sou eu – limpar</a></p>
 <label>Nome completo<input required name="technician" maxlength="120" autocomplete="name"></label>
 <label>Cargo<input required name="inspectorRole" maxlength="120"></label>
 <label>Matrícula<input required name="inspectorRegistration" maxlength="40"></label>
@@ -52,10 +73,10 @@ legend{font-weight:700;padding:0 4px}
 <label>Tipo de ocorrência<select name="kind"><option>Vendaval</option><option>Granizo</option><option>Inundação</option><option>Enxurrada</option><option>Alagamento</option><option>Deslizamento</option><option>Vistoria preventiva</option><option>Outro</option></select></label>
 <label>Endereço<input required name="address" maxlength="250"></label>
 <label>Bairro ou localidade<input name="district" maxlength="150"></label>
-<label>Data da solicitação<input type="datetime-local" name="requestDate"></label>
+<div id="boxSol"><label>Data da solicitação<input type="datetime-local" name="requestDate"></label>
 <label>Solicitante<input name="requester" maxlength="150"></label>
 <label>CPF/CNPJ<input name="taxId" maxlength="20" inputmode="numeric"></label>
-<label>Telefone<input type="tel" name="requestPhone" maxlength="30"></label>
+<label>Telefone<input type="tel" name="requestPhone" maxlength="30"></label></div>
 <fieldset><legend>Coordenadas da vistoria</legend>
 <button type="button" id="gps">Capturar GPS</button>
 <p id="gps-status" class="nota" role="status">Você também pode digitar as coordenadas.</p>
@@ -64,7 +85,7 @@ legend{font-weight:700;padding:0 4px}
 </fieldset>
 <label>Link da localização<input type="url" name="locationLink" maxlength="600"></label>
 <button type="button" id="vermapa" class="sec">Ver no mapa</button>
-<label>Relato<textarea name="requestNarrative" maxlength="4000"></textarea></label>
+<div id="boxRel"><label>Relato do solicitante<textarea name="requestNarrative" maxlength="4000"></textarea></label></div>
 <label>Situação constatada<textarea name="findings" maxlength="4000"></textarea></label>
 <label>Parecer preliminar<textarea name="technicalOpinion" maxlength="4000"></textarea></label>
 <fieldset><legend>Material de ajuda humanitária</legend>
@@ -74,6 +95,11 @@ legend{font-weight:700;padding:0 4px}
 <p class="nota">Ex.: lona, telhas, cesta básica. Informe item e quantidade.</p>
 </fieldset>
 <label>Fotos (até 14)<input id="fotos" type="file" accept="image/*" multiple></label>
+<label class="chk"><input type="checkbox" id="semFotos"> Sem fotos nesta visita</label>
+<div id="boxMotivo" class="oculto"><label>Motivo<select id="motivoSel"><option>Período noturno</option><option>Chuva ou condições climáticas</option><option>Risco no local</option><option>Equipamento indisponível</option><option>Outro</option></select></label>
+<label id="boxOutro" class="oculto">Descreva o motivo<input id="motivoTxt" maxlength="200"></label></div>
+<div id="boxConc"><label class="chk"><input type="checkbox" id="concluido"> Atendimento concluído (enviar para revisão técnica)</label>
+<p class="nota">Deixe desmarcado se ainda haverá outra visita, por exemplo para entregar telhas ou cesta básica.</p></div>
 <button type="submit" id="enviar">Enviar vistoria</button>
 <p class="nota">Os dados são gravados na pasta da Defesa Civil para revisão técnica.</p>
 </form>
@@ -92,6 +118,36 @@ function novoMat(){const d=document.createElement('div');d.className='mat';
  const sel=d.querySelector('[data-k=item]'),un=d.querySelector('[data-k=unit]');sel.onchange=()=>{un.value=ITENS[sel.value]||'un'};sel.onchange();
  d.querySelector('.rem').onclick=()=>d.remove();mats.appendChild(d);if(entrega.value==='Não se aplica')entrega.value='Entregue no ato';d.querySelector('[data-k=qty]').focus()}
 document.getElementById('addmat').onclick=novoMat;
+const tipoSel=()=>form.querySelector('[name=recordType]:checked').value;
+const boxProt=document.getElementById('boxProt'),achado=document.getElementById('achado'),refP=document.getElementById('refProtocol');
+const semF=document.getElementById('semFotos'),boxMot=document.getElementById('boxMotivo'),motSel=document.getElementById('motivoSel'),boxOutro=document.getElementById('boxOutro'),motTxt=document.getElementById('motivoTxt');
+let protOk='';
+const fixos=['event','kind','address','district'];
+function travar(v){fixos.forEach(n=>{const el=form.elements[n];if(el.tagName==='SELECT')el.disabled=v;else el.readOnly=v})}
+function atualizaTipo(){const t=tipoSel();boxProt.classList.toggle('oculto',t!=='complemento');
+ document.getElementById('boxSol').classList.toggle('oculto',t==='complemento');document.getElementById('boxRel').classList.toggle('oculto',t==='complemento');
+ document.getElementById('boxConc').classList.toggle('oculto',t==='vistoria');
+ if(t!=='complemento'){protOk='';achado.classList.add('oculto');travar(false)}}
+form.querySelectorAll('[name=recordType]').forEach(r=>r.onchange=atualizaTipo);
+semF.onchange=()=>boxMot.classList.toggle('oculto',!semF.checked);
+motSel.onchange=()=>boxOutro.classList.toggle('oculto',motSel.value!=='Outro');
+async function chamar(corpo){const r=await fetch(URL_ENVIO,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(corpo)});const j=await r.json();if(!j.ok)throw Error(j.erro||'Falha na comunicação.');return j}
+document.getElementById('buscar').onclick=async()=>{
+ const p=refP.value.trim();if(!p){refP.focus();return}
+ achado.classList.remove('oculto');achado.textContent='Buscando…';protOk='';
+ try{const d=(await chamar({acao:'consultar',chave:CHAVE,protocolo:p})).dados;
+  if(d.encerrado)throw Error('O atendimento '+d.protocolo+' já está encerrado ('+d.situacao+'). Abra um novo atendimento.');
+  form.elements.event.value=d.event||'';form.elements.kind.value=d.kind||form.elements.kind.value;form.elements.address.value=d.address||'';form.elements.district.value=d.district||'';travar(true);
+  protOk=d.protocolo;refP.value=d.protocolo;
+  achado.textContent='✔ '+d.protocolo+' · '+d.address+(d.district?' – '+d.district:'')+' · '+d.situacao+' · '+d.visitas+(d.visitas===1?' visita':' visitas')+(d.material?' · Já entregue: '+d.material:'');
+ }catch(e){achado.textContent=(e&&e.message&&e.message!=='Failed to fetch')?e.message:'Não foi possível consultar. Verifique a internet.';travar(false)}
+};
+const MEUS=['technician','inspectorRole','inspectorRegistration'];
+function lerMeus(){try{return JSON.parse(localStorage.getItem('m19_vistoriador')||'null')}catch(e){return null}}
+function preencherMeus(){const m=lerMeus();if(!m)return;MEUS.forEach(k=>{if(m[k])form.elements[k].value=m[k]});document.getElementById('lembrete').style.display='block'}
+function guardarMeus(d){try{localStorage.setItem('m19_vistoriador',JSON.stringify({technician:d.technician,inspectorRole:d.inspectorRole,inspectorRegistration:d.inspectorRegistration}))}catch(e){}}
+document.getElementById('esquecer').onclick=ev=>{ev.preventDefault();try{localStorage.removeItem('m19_vistoriador')}catch(e){}MEUS.forEach(k=>form.elements[k].value='');document.getElementById('lembrete').style.display='none';form.elements.technician.focus()};
+preencherMeus();
 function lerMats(){return[...mats.querySelectorAll('.mat')].map(d=>{const g=k=>d.querySelector('[data-k='+k+']').value.trim();return{item:g('item'),qty:Number(g('qty').replace(',','.')),unit:g('unit'),detail:g('detail')}}).filter(m=>m.item&&m.qty)}
 function msg(t,c){estado.textContent=t;estado.className=c||''}
 function setDate(){const n=new Date();form.elements.date.value=new Date(n-n.getTimezoneOffset()*60000).toISOString().slice(0,10)}
@@ -115,20 +171,23 @@ gps.onclick=()=>{
 async function foto(file){const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const k=Math.min(1,1400/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return{data:c.toDataURL('image/jpeg',.76)}}finally{URL.revokeObjectURL(url)}}
 form.onsubmit=async ev=>{
  ev.preventDefault();
+ const t=tipoSel();
+ if(t==='complemento'&&!protOk){msg('Busque e confirme o protocolo do atendimento antes de enviar.','erro');refP.focus();return}
  const falta=[...form.querySelectorAll('[required]')].find(el=>!el.value.trim());
  if(falta){msg('Preencha os campos obrigatórios.','erro');falta.focus();return}
  botao.disabled=true;msg('Enviando…');
  try{
   const arqs=[...document.getElementById('fotos').files];
   if(arqs.length>14)throw Error('Selecione até 14 fotos.');
+  if(!arqs.length&&!semF.checked)throw Error('Anexe as fotos ou marque "Sem fotos nesta visita".');
+  const motivo=semF.checked?(motSel.value==='Outro'?motTxt.value.trim():motSel.value):'';
+  if(semF.checked&&!arqs.length&&!motivo)throw Error('Descreva o motivo de não haver fotos.');
   const photos=[];for(const a of arqs)photos.push(await foto(a));
   const vazios=[...mats.querySelectorAll('.mat')].filter(d=>!(Number(d.querySelector('[data-k=qty]').value)>0));if(vazios.length)throw Error('Informe a quantidade de cada material ou remova o item.');
-  const dados={...Object.fromEntries(new FormData(form)),photos,id,materials:lerMats(),deliveryStatus:entrega.value};
-  const r=await fetch(URL_ENVIO,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({chave:CHAVE,dados})});
-  const j=await r.json();
-  if(!j.ok)throw Error(j.erro||'Falha no envio.');
-  form.reset();mats.innerHTML='';gpsStatus.textContent='Você também pode digitar as coordenadas.';setDate();id=crypto.randomUUID();linkAuto=true;
-  msg('Vistoria recebida para revisão. Protocolo: '+j.protocolo,'ok');
+  travar(false);const dados={...Object.fromEntries(new FormData(form)),photos,id,materials:lerMats(),deliveryStatus:entrega.value,recordType:t,refProtocol:protOk,semFotos:semF.checked&&!arqs.length?'sim':'',motivoSemFotos:motivo,concluido:document.getElementById('concluido').checked?'sim':''};if(t==='complemento')travar(true);
+  const j=await chamar({chave:CHAVE,dados});
+  guardarMeus(dados);form.reset();preencherMeus();mats.innerHTML='';protOk='';achado.classList.add('oculto');travar(false);boxMot.classList.add('oculto');atualizaTipo();gpsStatus.textContent='Você também pode digitar as coordenadas.';setDate();id=crypto.randomUUID();linkAuto=true;
+  msg('Registro recebido. Protocolo: '+j.protocolo+'. Anote o número para as próximas visitas.','ok');
  }catch(e){msg((e&&e.message&&e.message!=='Failed to fetch')?e.message:'Falha no envio. Verifique a internet e tente novamente com esta ficha aberta.','erro')}
  finally{botao.disabled=!CHAVE;window.scrollTo(0,0)}
 };
