@@ -362,3 +362,39 @@ function testeAutoM19() {
 function m19MatTexto_(r) {
   return (r.materials || []).map(function (m) { return m.item + ': ' + String(m.qty).replace('.', ',') + ' ' + (m.unit || '') + (m.detail ? ' (' + m.detail + ')' : ''); }).join('; ');
 }
+
+/* ---------- Autocadastro de revisores (link próprio, com chave separada) ---------- */
+function definirChaveRevisor() {
+  const k = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+  PropertiesService.getScriptProperties().setProperty('M19_CHAVE_REVISOR', k);
+  Logger.log('Link de cadastro: ' + M19.LOGOS + 'revisor.html?chave=' + k);
+}
+
+function m19CadastrarRevisor_(chave, d) {
+  const ok = PropertiesService.getScriptProperties().getProperty('M19_CHAVE_REVISOR');
+  if (!ok || typeof chave !== 'string' || chave !== ok) throw Error('Link de cadastro inválido ou desativado.');
+  d = d || {};
+  const t = function (v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max); };
+  const r = { nome: t(d.nome, 120), cargo: t(d.cargo, 120), registro: t(d.registro, 60), email: t(d.email, 120).toLowerCase() };
+  if (r.nome.length < 5 || r.nome.indexOf(' ') < 0) throw Error('Informe o nome completo.');
+  if (r.cargo.length < 3) throw Error('Informe o cargo.');
+  if (r.registro.length < 2) throw Error('Informe o registro profissional ou a matrícula.');
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(r.email)) throw Error('Informe um e-mail válido.');
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  let novo = true;
+  try {
+    const ss = m19Cfg_().ss, rv = ss.getSheetByName('Revisores');
+    const n = Math.max(0, rv.getLastRow() - 1);
+    const v = n ? rv.getRange(2, 1, n, 4).getValues() : [];
+    const i = v.findIndex(function (x) { return String(x[3]).trim().toLowerCase() === r.email || String(x[0]).trim().toLowerCase() === r.nome.toLowerCase(); });
+    if (i >= 0) { novo = false; rv.getRange(i + 2, 1, 1, 4).setValues([[r.nome, r.cargo, r.registro, r.email]]); }
+    else rv.appendRow([r.nome, r.cargo, r.registro, r.email]);
+    try { ss.addEditor(r.email); } catch (e) { console.error('addEditor', e); }
+  } finally { lock.releaseLock(); }
+  try {
+    MailApp.sendEmail(EMAIL_AVISO, 'M19 – Revisor ' + (novo ? 'cadastrado' : 'atualizado') + ': ' + r.nome,
+      'Nome: ' + r.nome + '\nCargo: ' + r.cargo + '\nRegistro/matrícula: ' + r.registro + '\nE-mail: ' + r.email +
+      '\n\nO acesso de edição à planilha "M19 – Controle de Vistorias" foi liberado para este e-mail.', { name: 'M19 Mobile – Defesa Civil SCS' });
+  } catch (e) { console.error(e); }
+  return novo ? 'Cadastro concluído.' : 'Cadastro atualizado.';
+}
