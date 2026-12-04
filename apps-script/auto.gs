@@ -100,7 +100,7 @@ function criarModelo_(pasta) {
   const l2 = c.appendParagraph('Secretaria Municipal de Segurança e Trânsito – SEST');
   const l3 = c.appendParagraph('Coordenadoria Municipal de Proteção e Defesa Civil – COMPDEC');
   [l1, l2, l3].forEach(function (p, i) { p.setAlignment(DocumentApp.HorizontalAlignment.CENTER).setSpacingAfter(0).setSpacingBefore(0); m19Estilo_(p, i ? 9 : 10.5, !i); });
-  try { h.getChild(0).removeFromParent(); } catch (e) { }
+  h.getChild(0).asParagraph().editAsText().setFontSize(1);
   const f = doc.addFooter();
   const fp = f.getChild(0).asParagraph();
   fp.setText('SEST – Parque da Oktoberfest, Rua Galvão Costa, 755 – Centro, Santa Cruz do Sul/RS · {{PROTOCOLO}} · ');
