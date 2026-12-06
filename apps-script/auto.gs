@@ -158,7 +158,12 @@ function m19Receber_(reg, dados) {
   const visita = { n: 0, tipo: tipo, recebidoEm: agora, technician: reg.technician, inspectorRole: reg.inspectorRole,
     inspectorRegistration: reg.inspectorRegistration, date: reg.date, findings: reg.findings, technicalOpinion: reg.technicalOpinion,
     materials: reg.materials || [], deliveryStatus: reg.deliveryStatus || 'Não se aplica', lat: reg.lat, lon: reg.lon,
-    locationLink: reg.locationLink, semFotos: !reg.photos.length, motivoSemFotos: reg.photos.length ? '' : motivo, fotos: [] };
+    locationLink: reg.locationLink, semFotos: !reg.photos.length, motivoSemFotos: reg.photos.length ? '' : motivo, fotos: [],
+    assinaturaRecusa: dados.assinaturaRecusa === 'sim' };
+  const assDados = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(String(dados.assinatura || '')) ? String(dados.assinatura) : '';
+  if (assDados.length > 1500000) throw Error('Assinatura muito grande. Limpe e assine novamente.');
+  const assNome = String(dados.assinaturaNome || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (assDados && !assNome) throw Error('Informe o nome de quem assinou.');
   let r, arqJson, row = 0, novo = false, situacao;
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
@@ -195,11 +200,18 @@ function m19Receber_(reg, dados) {
     const nome = r.protocolo + '_v' + visita.n + '_foto' + ('0' + (i + 1)).slice(-2) + '.jpg';
     return pastaFotos.createFile(Utilities.newBlob(Utilities.base64Decode(p.data.split(',')[1]), 'image/jpeg', nome)).getId();
   });
+  // Assinatura do solicitante (desenhada com o dedo no formulário)
+  let ass = null;
+  if (assDados) {
+    const arqAss = pastaFotos.createFile(Utilities.newBlob(Utilities.base64Decode(assDados.split(',')[1]), 'image/png',
+      r.protocolo + '_v' + visita.n + '_assinatura_solicitante.png'));
+    ass = { id: arqAss.getId(), nome: assNome, em: agora };
+  }
   const lock2 = LockService.getScriptLock(); lock2.waitLock(30000);
   try {
     r = m19Normaliza_(JSON.parse(arqJson.getBlob().getDataAsString()));
     const vv = r.visitas.filter(function (x) { return x.n === visita.n && x.recebidoEm === agora; })[0];
-    if (vv) vv.fotos = ids;
+    if (vv) { vv.fotos = ids; if (ass) { vv.assinatura = ass; vv.assinaturaRecusa = false; } }
     arqJson.setContent(JSON.stringify(r));
   } finally { lock2.releaseLock(); }
 
@@ -578,7 +590,8 @@ function m19Render_(doc, r, rev) {
     m19Kv_(b, [['Responsável', v.technician + ' – ' + v.inspectorRole + ' (matrícula ' + v.inspectorRegistration + ')'],
       ['Registrada no sistema', v.recebidoEm ? Utilities.formatDate(new Date(v.recebidoEm), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') : ''],
       ['Coordenadas da visita', cv], ['Situação da entrega', v.deliveryStatus],
-      ['Fotos', v.semFotos ? 'Sem fotos – ' + (v.motivoSemFotos || 'motivo não informado') : String((v.fotos || []).length || (v.fotosDados || []).length)]]);
+      ['Fotos', v.semFotos ? 'Sem fotos – ' + (v.motivoSemFotos || 'motivo não informado') : String((v.fotos || []).length || (v.fotosDados || []).length)],
+      ['Assinatura do solicitante', v.assinatura ? 'Colhida – ' + v.assinatura.nome : (v.assinaturaRecusa ? 'Não colhida (ausente ou recusou)' : 'Não colhida nesta visita')]]);
     m19Rotulo_(b, 'Situação constatada'); m19Caixa_(b, [v.findings || ''], null, null, false);
     m19Rotulo_(b, 'Parecer preliminar'); m19Caixa_(b, [v.technicalOpinion || ''], null, null, false);
     if ((v.materials || []).length) {
@@ -597,6 +610,28 @@ function m19Render_(doc, r, rev) {
   m19Secao_(b, '7. Revisão técnica');
   m19Kv_(b, [['Situação', rev.situacao], ['Observações da revisão', rev.obs], ['Responsável pela revisão', rev.revisor],
     ['Cargo', rev.cargo], ['Registro profissional / matrícula', rev.registro], ['Data da revisão', rev.data]]);
+
+  // Assinatura do solicitante: a última colhida em campo; sem assinatura, linha em branco para coleta
+  m19Secao_(b, 'Ciência do solicitante');
+  m19Estilo_(b.appendParagraph('Declaro que acompanhei o atendimento registrado neste Auto e que as informações sobre o imóvel conferem.'), 9.5, false).setSpacingAfter(4);
+  const comAss = vs.filter(function (v) { return v.assinatura && v.assinatura.id; });
+  const ultAss = comAss[comAss.length - 1];
+  let blobAss = null;
+  if (ultAss) { try { blobAss = DriveApp.getFileById(ultAss.assinatura.id).getBlob(); } catch (e) { console.error('Assinatura', e); } }
+  if (blobAss) {
+    const pa = b.appendParagraph(''); pa.setAlignment(H.CENTER).setSpacingBefore(4).setSpacingAfter(0);
+    const ia = pa.appendInlineImage(blobAss); const ka = Math.min(220 / ia.getWidth(), 70 / ia.getHeight());
+    ia.setWidth(Math.round(ia.getWidth() * ka)).setHeight(Math.round(ia.getHeight() * ka));
+    const ta = b.appendTable([['______________________________\n' + ultAss.assinatura.nome + '\nSolicitante / responsável pelo imóvel\nAssinado na tela do celular em ' +
+      Utilities.formatDate(new Date(ultAss.assinatura.em), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') + ' (visita ' + ultAss.n + ')']]);
+    ta.setBorderWidth(0); ta.setColumnWidth(0, W); m19Centra_(ta);
+  } else {
+    const rec = vs.filter(function (v) { return v.assinaturaRecusa; }).pop();
+    m19Esp_(b, 22);
+    const ta = b.appendTable([['______________________________\n' + (r.requester || 'Nome:') + '\nSolicitante / responsável pelo imóvel' +
+      (rec ? '\nNão assinado: solicitante ausente ou não quis assinar (visita ' + rec.n + ')' : '')]]);
+    ta.setBorderWidth(0); ta.setColumnWidth(0, W); m19Centra_(ta);
+  }
 
   // Assinaturas: cada responsável por visita, o revisor e o Coordenador
   const ass = m19Responsaveis_(r).map(function (v) {

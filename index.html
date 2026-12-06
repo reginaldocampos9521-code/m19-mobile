@@ -40,6 +40,11 @@ legend{font-weight:700;padding:0 4px}
 .oculto{display:none}
 .achado{background:#eef2fb;border:1px solid #1f2f6b;border-radius:8px;padding:10px;margin:8px 0;font-size:15px}
 .rem{background:#fff;color:#a4161a;border:1px solid #a4161a;min-height:36px;padding:6px;margin-top:6px}
+.ass{position:relative;height:190px;margin-top:6px;border:2px dashed #8a99ab;border-radius:8px;background:#fff;touch-action:none}
+.ass canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.ass span{position:absolute;left:12px;right:12px;bottom:34px;border-top:1px solid #aab9c8;pointer-events:none}
+.ass small{position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#8a99ab;font-size:13px;pointer-events:none}
+.ass.ok small{display:none}
 </style>
 </head>
 <body>
@@ -98,6 +103,13 @@ legend{font-weight:700;padding:0 4px}
 <label class="chk"><input type="checkbox" id="semFotos"> Sem fotos nesta visita</label>
 <div id="boxMotivo" class="oculto"><label>Motivo<select id="motivoSel"><option>Período noturno</option><option>Chuva ou condições climáticas</option><option>Risco no local</option><option>Equipamento indisponível</option><option>Outro</option></select></label>
 <label id="boxOutro" class="oculto">Descreva o motivo<input id="motivoTxt" maxlength="200"></label></div>
+<fieldset id="boxAss"><legend>Assinatura do solicitante</legend>
+<p class="nota">Peça ao morador ou responsável que confira o atendimento e assine com o dedo no quadro. A assinatura sai no Auto de Vistoria.</p>
+<label>Nome de quem assina<input id="assNome" maxlength="120" autocomplete="off"></label>
+<div class="ass" id="assBox"><canvas id="assCanvas" aria-label="Quadro para assinatura com o dedo"></canvas><span></span><small>Assine aqui com o dedo</small></div>
+<button type="button" class="sec" id="assLimpar">Limpar assinatura</button>
+<label class="chk"><input type="checkbox" id="assNao"> Solicitante ausente ou não quis assinar</label>
+</fieldset>
 <div id="boxConc"><label class="chk"><input type="checkbox" id="concluido"> Atendimento concluído (enviar para revisão técnica)</label>
 <p class="nota">Deixe desmarcado se ainda haverá outra visita, por exemplo para entregar telhas ou cesta básica.</p></div>
 <button type="submit" id="enviar">Enviar vistoria</button>
@@ -169,6 +181,22 @@ gps.onclick=()=>{
   gpsStatus.textContent='Coordenadas preenchidas. Precisão de aproximadamente '+Math.round(coords.accuracy)+' m.';gps.disabled=false;
  },falha,{enableHighAccuracy:true,timeout:12000,maximumAge:0})}catch(e){falha()}
 };
+const assC=document.getElementById('assCanvas'),assBox=document.getElementById('assBox'),assNome=document.getElementById('assNome'),assNao=document.getElementById('assNao');
+let assTem=false,assDes=false,assUlt=null;
+function assTam(){const r=assC.getBoundingClientRect();if(!r.width)return;const k=window.devicePixelRatio||1;assC.width=Math.round(r.width*k);assC.height=Math.round(r.height*k);const x=assC.getContext('2d');x.setTransform(k,0,0,k,0,0);x.lineWidth=2.4;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#0d1b4c';assTem=false;assBox.classList.remove('ok')}
+function assPt(e){const r=assC.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+assC.addEventListener('pointerdown',e=>{e.preventDefault();if(!assC.width)assTam();assC.setPointerCapture(e.pointerId);assDes=true;assUlt=assPt(e);const x=assC.getContext('2d');x.beginPath();x.arc(assUlt.x,assUlt.y,1.1,0,7);x.fillStyle='#0d1b4c';x.fill();assTem=true;assBox.classList.add('ok');assNao.checked=false});
+assC.addEventListener('pointermove',e=>{if(!assDes)return;e.preventDefault();const p=assPt(e),x=assC.getContext('2d');x.beginPath();x.moveTo(assUlt.x,assUlt.y);x.lineTo(p.x,p.y);x.stroke();assUlt=p});
+['pointerup','pointercancel','pointerleave'].forEach(t=>assC.addEventListener(t,()=>{assDes=false}));
+document.getElementById('assLimpar').onclick=()=>assTam();
+assNao.onchange=()=>{if(assNao.checked)assTam()};
+form.elements.requester.addEventListener('input',()=>{if(!assNome.dataset.mexeu)assNome.value=form.elements.requester.value});
+assNome.addEventListener('input',()=>{assNome.dataset.mexeu='1'});
+window.addEventListener('resize',()=>{if(!assTem)assTam()});
+requestAnimationFrame(assTam);
+function assDados(){if(!assTem)return{assinatura:'',assinaturaNome:'',assinaturaRecusa:assNao.checked?'sim':''};
+ const k=Math.min(1,900/assC.width),c=document.createElement('canvas');c.width=Math.round(assC.width*k);c.height=Math.round(assC.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(assC,0,0,c.width,c.height);
+ return{assinatura:c.toDataURL('image/png'),assinaturaNome:assNome.value.trim()||form.elements.requester.value.trim(),assinaturaRecusa:''}}
 async function foto(file){const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const k=Math.min(1,1400/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return{data:c.toDataURL('image/jpeg',.76)}}finally{URL.revokeObjectURL(url)}}
 form.onsubmit=async ev=>{
  ev.preventDefault();
@@ -183,11 +211,12 @@ form.onsubmit=async ev=>{
   if(!arqs.length&&!semF.checked)throw Error('Anexe as fotos ou marque "Sem fotos nesta visita".');
   const motivo=semF.checked?(motSel.value==='Outro'?motTxt.value.trim():motSel.value):'';
   if(semF.checked&&!arqs.length&&!motivo)throw Error('Descreva o motivo de não haver fotos.');
+  if(assTem&&!(assNome.value.trim()||form.elements.requester.value.trim()))throw Error('Informe o nome de quem assinou.');
   const photos=[];for(const a of arqs)photos.push(await foto(a));
   const vazios=[...mats.querySelectorAll('.mat')].filter(d=>!(Number(d.querySelector('[data-k=qty]').value)>0));if(vazios.length)throw Error('Informe a quantidade de cada material ou remova o item.');
-  travar(false);const dados={...Object.fromEntries(new FormData(form)),photos,id,materials:lerMats(),deliveryStatus:entrega.value,recordType:t,refProtocol:protOk,semFotos:semF.checked&&!arqs.length?'sim':'',motivoSemFotos:motivo,concluido:document.getElementById('concluido').checked?'sim':''};if(t==='complemento')travar(true);
+  travar(false);const dados={...Object.fromEntries(new FormData(form)),photos,id,materials:lerMats(),deliveryStatus:entrega.value,recordType:t,refProtocol:protOk,semFotos:semF.checked&&!arqs.length?'sim':'',motivoSemFotos:motivo,concluido:document.getElementById('concluido').checked?'sim':'',...assDados()};if(t==='complemento')travar(true);
   const j=await chamar({chave:CHAVE,dados});
-  guardarMeus(dados);form.reset();preencherMeus();mats.innerHTML='';protOk='';achado.classList.add('oculto');travar(false);boxMot.classList.add('oculto');atualizaTipo();gpsStatus.textContent='Você também pode digitar as coordenadas.';setDate();id=crypto.randomUUID();linkAuto=true;
+  guardarMeus(dados);form.reset();preencherMeus();mats.innerHTML='';protOk='';achado.classList.add('oculto');travar(false);boxMot.classList.add('oculto');atualizaTipo();gpsStatus.textContent='Você também pode digitar as coordenadas.';setDate();id=crypto.randomUUID();linkAuto=true;assNome.value='';delete assNome.dataset.mexeu;assNao.checked=false;assTam();
   msg('Registro recebido. Protocolo: '+j.protocolo+'. Anote o número para as próximas visitas.','ok');
  }catch(e){msg((e&&e.message&&e.message!=='Failed to fetch')?e.message:'Falha no envio. Verifique a internet e tente novamente com esta ficha aberta.','erro')}
  finally{botao.disabled=!CHAVE;window.scrollTo(0,0)}
