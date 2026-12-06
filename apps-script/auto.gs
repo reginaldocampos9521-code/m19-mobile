@@ -5,13 +5,15 @@
  * Um protocolo = um atendimento, que pode receber várias visitas (de vistoriadores diferentes).
  * ========================================================================== */
 const M19 = {
-  STATUS: ['Em atendimento', 'Pendente de revisão', 'Aprovado', 'Complementar', 'Refazer', 'Arquivado', 'Cancelado'],
+  STATUS: ['Em atendimento', 'Pendente de revisão', 'Aprovado', 'Complementar', 'Refazer', 'Arquivado', 'Cancelado', 'Duplicado', 'Excluir (teste)'],
   CABEC: ['Protocolo', 'Recebido em', 'Data da vistoria', 'Vistoriador', 'Tipo', 'Endereço', 'Bairro/localidade',
     'Solicitante', 'Situação', 'Observações da revisão', 'Revisor', 'Data da revisão',
-    'Auto (Doc)', 'Auto (PDF)', 'Fotos', 'Registro (JSON)', 'ID interno', 'Material', 'Situação da entrega', 'Visitas'],
+    'Auto (Doc)', 'Auto (PDF)', 'Fotos', 'Registro (JSON)', 'ID interno', 'Material', 'Situação da entrega', 'Visitas',
+    'Protocolo principal'],
   ENTREGAS: ['Protocolo', 'Visita', 'Data', 'Responsável', 'Item', 'Quantidade', 'Unidade', 'Detalhe', 'Situação da entrega', 'Bairro/localidade', 'Evento'],
+  EXCLUIDOS: ['Protocolo', 'Excluído em', 'Excluído por', 'Endereço', 'Solicitante', 'Recebido em', 'Visitas', 'Material'],
   TIPOS: { primeiro: 'Primeiro atendimento', complemento: 'Complemento de atendimento', vistoria: 'Vistoria técnica' },
-  FECHADOS: ['Aprovado', 'Arquivado', 'Cancelado'],
+  FECHADOS: ['Aprovado', 'Arquivado', 'Cancelado', 'Duplicado', 'Excluir (teste)'],
   LOGOS: 'https://reginaldocampos9521-code.github.io/m19-mobile/',
   AZUL: '#1f2f6b', CINZA: '#eef2f7', BORDA: '#b9c4d2', W: 493
 };
@@ -27,7 +29,10 @@ const M19SIT = {
   'Refazer': { bg: '#fdecea', fg: '#a4161a', t: 'VISTORIA A REFAZER – SEM VALIDADE',
     x: 'A vistoria deve ser refeita (nova visita neste protocolo) conforme as observações da revisão. Este auto não tem validade.' },
   'Arquivado': { bg: '#eceff1', fg: '#37474f', t: 'AUTO ARQUIVADO', x: '' },
-  'Cancelado': { bg: '#f5f5f5', fg: '#555555', t: 'AUTO CANCELADO – SEM VALIDADE', x: '' }
+  'Cancelado': { bg: '#f5f5f5', fg: '#555555', t: 'AUTO CANCELADO – SEM VALIDADE', x: '' },
+  'Duplicado': { bg: '#f3e8fd', fg: '#5b2a86', t: 'REGISTRO DUPLICADO – SEM VALIDADE',
+    x: 'Este atendimento foi registrado em duplicidade. As visitas e os materiais foram anexados ao protocolo principal indicado nas observações.' },
+  'Excluir (teste)': { bg: '#f5f5f5', fg: '#555555', t: 'REGISTRO DE TESTE – SERÁ EXCLUÍDO', x: '' }
 };
 
 /* ---------- Protocolo sequencial (chamar sempre dentro da trava do script) ---------- */
@@ -84,6 +89,14 @@ function configurarM19() {
     en.setFrozenRows(1); en.setColumnWidths(1, M19.ENTREGAS.length, 140);
     en.getRange(2, 3, 5000, 1).setNumberFormat('dd/MM/yyyy');
   }
+  let ex = ss.getSheetByName('Excluídos');
+  if (!ex) {
+    ex = ss.insertSheet('Excluídos');
+    ex.getRange(1, 1, 1, M19.EXCLUIDOS.length).setValues([M19.EXCLUIDOS]).setFontWeight('bold').setBackground(M19.AZUL).setFontColor('#ffffff');
+    ex.setFrozenRows(1); ex.setColumnWidths(1, M19.EXCLUIDOS.length, 160);
+  }
+  sh.getRange(1, M19COL['Protocolo principal']).setNote('Para anexar um registro duplicado: escreva aqui o protocolo principal (ex.: M19-2026-0013) e mude a "Situação" para "Duplicado".');
+  sh.getRange(1, M19COL['Situação']).setNote('"Duplicado": anexa este registro ao protocolo da coluna "Protocolo principal".\n"Excluir (teste)": apaga a linha, envia Auto, PDF, registro e fotos para a lixeira do Drive e anota na aba "Excluídos".');
   if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'aoEditarControle'; }))
     ScriptApp.newTrigger('aoEditarControle').forSpreadsheet(ss).onEdit().create();
   Logger.log('Planilha: ' + ss.getUrl());
@@ -155,6 +168,8 @@ function m19Receber_(reg, dados) {
       if (!row) throw Error('Protocolo ' + prot + ' não encontrado. Confira o número.');
       const v = cfg.sh.getRange(row, 1, 1, M19.CABEC.length).getValues()[0];
       const sitAtual = v[M19COL['Situação'] - 1];
+      const principal = String(v[M19COL['Protocolo principal'] - 1] || '').trim();
+      if (sitAtual === 'Duplicado' && principal) throw Error('O protocolo ' + prot + ' é um registro duplicado e foi anexado ao ' + principal + '. Use o protocolo ' + principal + '.');
       if (M19.FECHADOS.indexOf(sitAtual) >= 0) throw Error('O atendimento ' + prot + ' já está encerrado (' + sitAtual + '). Abra um novo atendimento.');
       arqJson = DriveApp.getFileById(m19Id_(v[M19COL['Registro (JSON)'] - 1]));
       r = m19Normaliza_(JSON.parse(arqJson.getBlob().getDataAsString()));
@@ -229,18 +244,37 @@ function m19Consultar_(protocolo) {
   const r = m19Normaliza_(JSON.parse(DriveApp.getFileById(m19Id_(v[M19COL['Registro (JSON)'] - 1])).getBlob().getDataAsString()));
   const sit = v[M19COL['Situação'] - 1];
   return { protocolo: prot, event: r.event, kind: r.kind, address: r.address, district: r.district, situacao: sit,
-    visitas: r.visitas.length, encerrado: M19.FECHADOS.indexOf(sit) >= 0, material: m19MatTexto_(r) };
+    visitas: r.visitas.length, encerrado: M19.FECHADOS.indexOf(sit) >= 0, material: m19MatTexto_(r),
+    anexadoA: sit === 'Duplicado' ? String(v[M19COL['Protocolo principal'] - 1] || r.anexadoA || '').trim() : '' };
 }
 
 /* ---------- Revisão: ao mudar a "Situação" na planilha, o Auto é regerado ---------- */
 function aoEditarControle(e) {
   const sh = e.range.getSheet();
-  if (sh.getName() !== 'Controle' || e.range.getColumn() > M19COL['Situação'] || e.range.getLastColumn() < M19COL['Situação']) return;
-  for (let row = Math.max(2, e.range.getRow()); row <= e.range.getLastRow(); row++) {
+  if (sh.getName() !== 'Controle') return;
+  const c1 = e.range.getColumn(), c2 = e.range.getLastColumn();
+  const naSituacao = c1 <= M19COL['Situação'] && c2 >= M19COL['Situação'];
+  const noPrincipal = c1 <= M19COL['Protocolo principal'] && c2 >= M19COL['Protocolo principal'];
+  if (!naSituacao && !noPrincipal) return;
+  // De baixo para cima: uma exclusão apaga a linha e desloca as de baixo
+  for (let row = e.range.getLastRow(); row >= Math.max(2, e.range.getRow()); row--) {
     const v = sh.getRange(row, 1, 1, M19.CABEC.length).getValues()[0];
-    if (!v[0] || M19.STATUS.indexOf(v[M19COL['Situação'] - 1]) < 0) continue;
+    const sit = v[M19COL['Situação'] - 1];
+    if (!v[0] || M19.STATUS.indexOf(sit) < 0) continue;
+    if (sit === 'Excluir (teste)') {
+      if (!naSituacao) continue;
+      try { m19ExcluirLinha_(sh, row, m19Usuario_(e)); }
+      catch (err) { sh.getRange(row, M19COL['Situação']).setNote('Falha ao excluir: ' + err.message); }
+      continue;
+    }
+    if (sit === 'Duplicado') {
+      try { m19AnexarLinha_(sh, row, v[M19COL['Protocolo principal'] - 1], m19Usuario_(e)); }
+      catch (err) { sh.getRange(row, M19COL['Protocolo principal']).setNote('Não foi possível anexar: ' + err.message); }
+      continue;
+    }
+    if (!naSituacao) continue;
     if (!v[M19COL['Revisor'] - 1]) {
-      const u = (e.user && e.user.getEmail && e.user.getEmail()) || '';
+      const u = m19Usuario_(e);
       const p = u ? m19Revisor_(sh.getParent(), '', u) : null;
       if (p) sh.getRange(row, M19COL['Revisor']).setValue(p.nome);
     }
@@ -287,6 +321,142 @@ function atualizarAuto_(sh, row) {
       (rev.revisor ? '\nRevisor: ' + rev.revisor : '') + '\nDocumento: ' + g('Auto (Doc)') + '\nPDF: ' + pdf.getUrl(),
       { name: 'M19 Mobile – Defesa Civil SCS', attachments: [pdf.getBlob()] });
   } catch (e) { console.error(e); }
+}
+
+/* ---------- Registros duplicados e de teste ----------
+ * Na planilha "Controle":
+ *  - Duplicado: escreva o protocolo principal na coluna "Protocolo principal" e mude a "Situação" para "Duplicado".
+ *    As visitas, fotos e materiais do duplicado passam para o principal; o duplicado fica encerrado e aponta para o principal.
+ *  - Teste: mude a "Situação" para "Excluir (teste)". A linha é apagada, os arquivos vão para a lixeira do Drive
+ *    (recuperáveis por 30 dias) e a exclusão fica anotada na aba "Excluídos". A numeração não é reaproveitada.
+ * Pelo editor do Apps Script: anexarDuplicadoM19('M19-2026-0014', 'M19-2026-0013') e excluirTesteM19('M19-2026-0001').
+ */
+function m19Usuario_(e) {
+  try { return (e && e.user && e.user.getEmail && e.user.getEmail()) || Session.getActiveUser().getEmail() || ''; } catch (x) { return ''; }
+}
+
+function m19ExcluirLinha_(sh, row, quem) {
+  const cfg = m19Cfg_();
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const v = sh.getRange(row, 1, 1, M19.CABEC.length).getValues()[0];
+    const g = function (c) { return v[M19COL[c] - 1]; };
+    const prot = m19Prot_(v[0]);
+    if (g('Situação') !== 'Excluir (teste)') throw Error('A situação do ' + prot + ' não é "Excluir (teste)".');
+    ['Auto (Doc)', 'Auto (PDF)', 'Registro (JSON)'].forEach(function (c) {
+      try { if (g(c)) DriveApp.getFileById(m19Id_(g(c))).setTrashed(true); } catch (x) { console.error('Lixeira ' + c, x); }
+    });
+    try { if (g('Fotos')) DriveApp.getFolderById(m19Id_(g('Fotos'))).setTrashed(true); } catch (x) { console.error('Lixeira fotos', x); }
+    if (cfg.en && cfg.en.getLastRow() > 1) {
+      const pe = cfg.en.getRange(2, 1, cfg.en.getLastRow() - 1, 1).getValues();
+      for (let i = pe.length - 1; i >= 0; i--) if (String(pe[i][0]).trim().toUpperCase() === prot) cfg.en.deleteRow(i + 2);
+    }
+    let ex = cfg.ss.getSheetByName('Excluídos');
+    if (!ex) { ex = cfg.ss.insertSheet('Excluídos'); ex.appendRow(M19.EXCLUIDOS); }
+    ex.appendRow([prot, new Date(), quem || '', g('Endereço'), g('Solicitante'), g('Recebido em'), g('Visitas'), g('Material')]);
+    const atual = m19Linha_(sh, prot);
+    if (atual) sh.deleteRow(atual);
+    return prot;
+  } finally { lock.releaseLock(); }
+}
+
+function m19AnexarLinha_(sh, row, principalBruto, quem) {
+  const cfg = m19Cfg_();
+  const v0 = sh.getRange(row, 1, 1, M19.CABEC.length).getValues()[0];
+  const dup = m19Prot_(v0[0]);
+  if (!String(principalBruto || '').trim()) throw Error('Escreva o protocolo principal na coluna "Protocolo principal".');
+  const prin = m19Prot_(principalBruto);
+  if (prin === dup) throw Error('O protocolo principal não pode ser o próprio registro.');
+  let rP, pSit;
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const pRow = m19Linha_(sh, prin);
+    if (!pRow) throw Error('Protocolo principal ' + prin + ' não encontrado.');
+    const pv = sh.getRange(pRow, 1, 1, M19.CABEC.length).getValues()[0];
+    pSit = pv[M19COL['Situação'] - 1];
+    if (pSit === 'Duplicado' || pSit === 'Excluir (teste)') throw Error('O protocolo principal ' + prin + ' está como "' + pSit + '".');
+    const arqD = DriveApp.getFileById(m19Id_(v0[M19COL['Registro (JSON)'] - 1]));
+    const rD = m19Normaliza_(JSON.parse(arqD.getBlob().getDataAsString()));
+    if (rD.anexadoA) {
+      if (rD.anexadoA === prin) return prin; // já anexado
+      throw Error('Este registro já foi anexado ao ' + rD.anexadoA + '.');
+    }
+    const arqP = DriveApp.getFileById(m19Id_(pv[M19COL['Registro (JSON)'] - 1]));
+    rP = m19Normaliza_(JSON.parse(arqP.getBlob().getDataAsString()));
+    const agora = new Date().toISOString();
+    const mapa = {};
+    let pastaP = null;
+    try { pastaP = DriveApp.getFolderById(m19Id_(pv[M19COL['Fotos'] - 1])); } catch (x) { pastaP = m19PastaFotos_(cfg, prin); }
+    rD.visitas.forEach(function (vis) {
+      const c = JSON.parse(JSON.stringify(vis));
+      c.n = rP.visitas.length + 1; c.nOriginal = vis.n; c.anexadoDe = dup; c.anexadoEm = agora;
+      (c.fotos || []).forEach(function (id) { try { DriveApp.getFileById(id).moveTo(pastaP); } catch (x) { console.error('Mover foto', x); } });
+      mapa[vis.n] = c.n;
+      rP.visitas.push(c);
+    });
+    ['requester', 'taxId', 'requestPhone', 'district', 'requestDate', 'event', 'locationLink'].forEach(function (k) {
+      if (!String(rP[k] || '').trim() && String(rD[k] || '').trim()) rP[k] = rD[k];
+    });
+    if (rP.lat == null && rD.lat != null) { rP.lat = rD.lat; rP.lon = rD.lon; }
+    if (String(rD.requestNarrative || '').trim() && rD.requestNarrative !== rP.requestNarrative)
+      rP.requestNarrative = (String(rP.requestNarrative || '').trim() ? rP.requestNarrative + '\n\n' : '') + '[Registro anexado de ' + dup + '] ' + rD.requestNarrative;
+    rP.anexados = (rP.anexados || []).concat([dup]); rP.updatedAt = agora;
+    rD.anexadoA = prin; rD.reviewStatus = 'Duplicado'; rD.updatedAt = agora;
+    arqP.setContent(JSON.stringify(rP));
+    arqD.setContent(JSON.stringify(rD));
+    if (cfg.en && cfg.en.getLastRow() > 1) {
+      const n = cfg.en.getLastRow() - 1, ev = cfg.en.getRange(2, 1, n, 2).getValues();
+      for (let i = 0; i < n; i++) if (String(ev[i][0]).trim().toUpperCase() === dup)
+        cfg.en.getRange(i + 2, 1, 1, 2).setValues([[prin, mapa[ev[i][1]] || ev[i][1]]]);
+    }
+    const dRow = m19Linha_(sh, dup);
+    const obs = String(sh.getRange(dRow, M19COL['Observações da revisão']).getValue() || '');
+    const nota = 'Registro duplicado, anexado ao protocolo ' + prin + ' em ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') + '.';
+    sh.getRange(dRow, M19COL['Observações da revisão']).setValue(obs.indexOf(nota.slice(0, 60)) >= 0 ? obs : (obs ? obs + ' ' : '') + nota);
+    sh.getRange(dRow, M19COL['Protocolo principal']).setValue(prin).clearNote();
+    sh.getRange(dRow, M19COL['Data da revisão']).setValue(new Date());
+    if (!sh.getRange(dRow, M19COL['Revisor']).getValue() && quem) {
+      const p = m19Revisor_(cfg.ss, '', quem); if (p) sh.getRange(dRow, M19COL['Revisor']).setValue(p.nome);
+    }
+  } finally { lock.releaseLock(); }
+
+  // Auto do principal regerado com as visitas anexadas
+  const pRow = m19Linha_(sh, prin);
+  const pv = sh.getRange(pRow, 1, 1, M19.CABEC.length).getValues()[0];
+  const docId = m19Id_(pv[M19COL['Auto (Doc)'] - 1]);
+  const doc = DocumentApp.openById(docId);
+  m19Render_(doc, rP, m19RevDaLinha_(cfg, pv, pSit)); doc.saveAndClose();
+  const pdf = m19Pdf_(docId, rP, pSit, cfg, pv[M19COL['Auto (PDF)'] - 1]);
+  const nv = m19ValoresLinha_(rP, pSit, pv[M19COL['Auto (Doc)'] - 1], pdf.getUrl(), pv[M19COL['Fotos'] - 1], pv[M19COL['Registro (JSON)'] - 1]);
+  ['Data da vistoria', 'Vistoriador', 'Auto (PDF)', 'Material', 'Situação da entrega', 'Visitas'].forEach(function (c) {
+    sh.getRange(pRow, M19COL[c]).setValue(nv[M19COL[c] - 1]);
+  });
+  if (!pv[M19COL['Solicitante'] - 1] && rP.requester) sh.getRange(pRow, M19COL['Solicitante']).setValue(rP.requester);
+  // Auto do duplicado regerado como "Duplicado" (avisa por e-mail)
+  atualizarAuto_(sh, m19Linha_(sh, dup));
+  return prin;
+}
+
+/* Para executar pelo editor do Apps Script */
+function anexarDuplicadoM19(duplicado, principal) {
+  const cfg = m19Cfg_(), dup = m19Prot_(duplicado), prin = m19Prot_(principal);
+  const row = m19Linha_(cfg.sh, dup); if (!row) throw Error('Protocolo ' + dup + ' não encontrado.');
+  cfg.sh.getRange(row, M19COL['Protocolo principal']).setValue(prin);
+  cfg.sh.getRange(row, M19COL['Situação']).setValue('Duplicado');
+  Logger.log(dup + ' anexado ao ' + m19AnexarLinha_(cfg.sh, row, prin, m19Usuario_()));
+}
+function excluirTesteM19(protocolo) {
+  const cfg = m19Cfg_(), prot = m19Prot_(protocolo);
+  const row = m19Linha_(cfg.sh, prot); if (!row) throw Error('Protocolo ' + prot + ' não encontrado.');
+  cfg.sh.getRange(row, M19COL['Situação']).setValue('Excluir (teste)');
+  Logger.log(m19ExcluirLinha_(cfg.sh, row, m19Usuario_()) + ' excluído.');
+}
+/* Correção do vendaval de 06/12/2026: testes 0001/0002 e duplicados 0006 (→ 0012) e 0014 (→ 0013) */
+function corrigirRegistros06Dez2026() {
+  excluirTesteM19('M19-2026-0001');
+  excluirTesteM19('M19-2026-0002');
+  anexarDuplicadoM19('M19-2026-0006', 'M19-2026-0012');
+  anexarDuplicadoM19('M19-2026-0014', 'M19-2026-0013');
 }
 
 /* ---------- Apoio ---------- */
@@ -379,7 +549,9 @@ function m19Render_(doc, r, rev) {
   m19Secao_(b, '1. Identificação do atendimento');
   m19Kv_(b, [['Protocolo', r.protocolo], ['Evento ou referência', r.event], ['Tipo de ocorrência', r.kind], ['Situação', rev.situacao],
     ['Aberto em', r.receivedAt ? Utilities.formatDate(new Date(r.receivedAt), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') : ''],
-    ['Visitas registradas', String(vs.length)]]);
+    ['Visitas registradas', String(vs.length)]].concat(
+    (r.anexados || []).length ? [['Registros duplicados anexados', r.anexados.join(', ')]] : []).concat(
+    r.anexadoA ? [['Anexado ao protocolo', r.anexadoA]] : []));
   let coord = '', mapa = '';
   if (r.lat != null && r.lon != null) {
     coord = String(r.lat).replace('.', ',') + '; ' + String(r.lon).replace('.', ',') + '  ·  ' + m19Gms_(r.lat, 'N', 'S') + ' ' + m19Gms_(r.lon, 'L', 'O');
@@ -394,14 +566,14 @@ function m19Render_(doc, r, rev) {
 
   m19Secao_(b, '4. Histórico de visitas');
   m19Grade_(b, [['Visita', 'Data', 'Tipo', 'Responsável', 'Material', 'Fotos']].concat(vs.map(function (v) {
-    return [String(v.n), m19Data_(v.date), M19.TIPOS[v.tipo] || '', v.technician,
+    return [String(v.n), m19Data_(v.date), (M19.TIPOS[v.tipo] || '') + (v.anexadoDe ? ' (anexada de ' + v.anexadoDe + ')' : ''), v.technician,
       (v.materials || []).map(function (m) { return m.item + ' ' + String(m.qty).replace('.', ',') + ' ' + (m.unit || ''); }).join('; ') || '—',
       v.semFotos ? 'Sem fotos' : String((v.fotos || []).length || (v.fotosDados || []).length)];
   })), [0.09, 0.14, 0.2, 0.2, 0.27, 0.1]);
 
   m19Secao_(b, '5. Detalhamento das visitas');
   vs.forEach(function (v) {
-    m19Rotulo_(b, 'Visita ' + v.n + ' – ' + (M19.TIPOS[v.tipo] || '') + ' – ' + m19Data_(v.date));
+    m19Rotulo_(b, 'Visita ' + v.n + ' – ' + (M19.TIPOS[v.tipo] || '') + ' – ' + m19Data_(v.date) + (v.anexadoDe ? ' – anexada do registro duplicado ' + v.anexadoDe : ''));
     const cv = (v.lat != null && v.lon != null) ? String(v.lat).replace('.', ',') + '; ' + String(v.lon).replace('.', ',') : '';
     m19Kv_(b, [['Responsável', v.technician + ' – ' + v.inspectorRole + ' (matrícula ' + v.inspectorRegistration + ')'],
       ['Registrada no sistema', v.recebidoEm ? Utilities.formatDate(new Date(v.recebidoEm), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') : ''],

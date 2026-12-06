@@ -136,6 +136,7 @@ document.getElementById('buscar').onclick=async()=>{
  const p=refP.value.trim();if(!p){refP.focus();return}
  achado.classList.remove('oculto');achado.textContent='Buscando…';protOk='';
  try{const d=(await chamar({acao:'consultar',chave:CHAVE,protocolo:p})).dados;
+  if(d.anexadoA)throw Error('O protocolo '+d.protocolo+' é um registro duplicado e foi anexado ao '+d.anexadoA+'. Use o protocolo '+d.anexadoA+'.');
   if(d.encerrado)throw Error('O atendimento '+d.protocolo+' já está encerrado ('+d.situacao+'). Abra um novo atendimento.');
   form.elements.event.value=d.event||'';form.elements.kind.value=d.kind||form.elements.kind.value;form.elements.address.value=d.address||'';form.elements.district.value=d.district||'';travar(true);
   protOk=d.protocolo;refP.value=d.protocolo;
