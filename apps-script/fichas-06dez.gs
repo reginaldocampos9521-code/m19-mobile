@@ -73,11 +73,11 @@ function f06Ajustar_(cfg, prot, a) {
   });
   // Materiais entregues (total do atendimento, lançado na visita 1)
   if (a.mat) {
-    const antes = m19MatTexto_(r);
+    const antes = m19MatTexto_(r), antesJ = JSON.stringify(r.visitas.map(function (vi) { return vi.materials || []; }));
     r.visitas.forEach(function (vi, k) { vi.materials = k === 0 ? a.mat.map(function (m) { return Object.assign({}, m); }) : []; });
     r.visitas[0].deliveryStatus = 'Entregue no ato';
     r.visitas.slice(1).forEach(function (vi) { if (vi.deliveryStatus === 'A entregar') vi.deliveryStatus = 'Não se aplica'; });
-    if (m19MatTexto_(r) !== antes) { r.correcoes.push({ campo: 'materiais', de: antes, para: m19MatTexto_(r), em: agora, origem: F06.ORIGEM }); feitos.push('material'); }
+    if (JSON.stringify(r.visitas.map(function (vi) { return vi.materials || []; })) !== antesJ) { r.correcoes.push({ campo: 'materiais', de: antes, para: m19MatTexto_(r), em: agora, origem: F06.ORIGEM }); feitos.push('material'); }
   }
   if (a.obsMat) {
     const v1 = r.visitas[0];
@@ -185,4 +185,17 @@ function fichas06DezAjuste2() {
     try { log.push(f06Ajustar_(cfg, prot, F06_AJUSTE2[prot])); } catch (e) { log.push(prot + ': ERRO ' + e.message); }
   });
   Logger.log(log.join('\n'));
+}
+
+/* 07/12/2026: Leci (0027) recebeu 10 telhas, conforme o coordenador */
+function fichas06DezAjuste3() {
+  const cfg = m19Cfg_();
+  Logger.log(f06Ajustar_(cfg, 'M19-2026-0027', { mat: [f06Lona_(1), f06Telha_(10, '', '')] }));
+}
+
+/* 07/12/2026: telhas sem espessura (0003 e 0027) eram de 5 mm, conforme o coordenador */
+function fichas06DezAjuste4() {
+  const cfg = m19Cfg_();
+  Logger.log(f06Ajustar_(cfg, 'M19-2026-0003', { mat: [f06Lona_(1), f06Telha_(8, '5 mm', '')] }));
+  Logger.log(f06Ajustar_(cfg, 'M19-2026-0027', { mat: [f06Lona_(1), f06Telha_(10, '5 mm', '')] }));
 }
