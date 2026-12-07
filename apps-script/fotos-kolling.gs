@@ -172,3 +172,34 @@ function anexarFotosKollingErvaMate() {
   });
   Logger.log(log.join('\n'));
 }
+
+/* Vendaval de 06/12/2026: solicitante da 0020 (Rua Erva Mate, 68) informado em 07/12 */
+function solicitante0020() {
+  const cfg = m19Cfg_(), row = m19Linha_(cfg.sh, 'M19-2026-0020');
+  cfg.sh.getRange(row, M19COL['Solicitante']).setValue('Marília Moreira da Rosa');
+  sincronizarProtocoloM19('M19-2026-0020');
+}
+
+/* 0020: tira do Auto as fotos de documentos pessoais (conta de luz e CNH) */
+function tirarDocumentos0020() {
+  const tirar = ['TimePhoto_20261207_145311.jpg', 'TimePhoto_20261207_145328.jpg'], log = [];
+  const cfg = m19Cfg_(), sh = cfg.sh, row = m19Linha_(sh, 'M19-2026-0020');
+  const lin = sh.getRange(row, 1, 1, M19.CABEC.length).getValues()[0];
+  const jsonArq = DriveApp.getFileById(m19Id_(lin[M19COL['Registro (JSON)'] - 1]));
+  const r = m19Normaliza_(JSON.parse(jsonArq.getBlob().getDataAsString()));
+  let n = 0;
+  r.visitas.forEach(function (vi) {
+    vi.fotos = (vi.fotos || []).filter(function (id) {
+      try { const f = DriveApp.getFileById(id), nm = f.getName();
+        if (tirar.some(function (t) { return nm.indexOf(t) >= 0; })) { f.setTrashed(true); n++; return false; } } catch (e) {}
+      return true; });
+  });
+  tirar.forEach(function (t) { const it = DriveApp.searchFiles("title contains '" + t.replace('.jpg', '') + "' and trashed = false");
+    while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf('M19-2026-0020') >= 0) { f.setTrashed(true); log.push('lixeira: ' + f.getName()); } } });
+  r.correcoes = r.correcoes || [];
+  r.correcoes.push({ campo: 'fotos', de: '', para: 'retiradas ' + n + ' fotos de documentos pessoais (conta de luz e CNH)', em: new Date().toISOString(), origem: 'Pedido do Coordenador' });
+  r.updatedAt = new Date().toISOString();
+  jsonArq.setContent(JSON.stringify(r));
+  atualizarAuto_(sh, row, true);
+  Logger.log('retiradas do registro: ' + n + '\n' + log.join('\n'));
+}
