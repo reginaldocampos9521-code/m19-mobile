@@ -57,3 +57,118 @@ function fotosKollingGps() {
   Logger.log('PROTOCOLOS\n' + prots.map(function (q) { return q.p + '\t' + q.lat + '\t' + q.lon + '\t' + q.end; }).join('\n'));
   Logger.log('FOTOS ' + linhas.length + '\n' + linhas.join('\n'));
 }
+
+/* Junta aos protocolos as fotos do Kolling tiradas a até 60 m do endereço (cópia reduzida a 1600 px na pasta de fotos do
+ * protocolo, na última visita) e refaz o Auto sem e-mail. Pode rodar de novo: pula as fotos já juntadas. */
+function anexarFotosKolling() {
+  const t0 = Date.now(), cfg = m19Cfg_(), sh = cfg.sh, n = sh.getLastRow();
+  const v = sh.getRange(2, 1, n - 1, M19.CABEC.length).getValues(), prots = [];
+  v.forEach(function (l) {
+    const s = l[M19COL['Situação'] - 1];
+    if (!l[M19COL['Registro (JSON)'] - 1] || s === 'Duplicado' || s === 'Excluir (teste)') return;
+    try {
+      const r = JSON.parse(DriveApp.getFileById(m19Id_(l[M19COL['Registro (JSON)'] - 1])).getBlob().getDataAsString());
+      if (r.lat != null) prots.push({ p: l[0], lat: +r.lat, lon: +r.lon });
+    } catch (e) {}
+  });
+  const dist = function (a, b, c, d) { const R = 6371000, k = Math.PI / 180, x = (d - b) * k * Math.cos((a + c) / 2 * k), y = (c - a) * k; return Math.round(R * Math.sqrt(x * x + y * y)); };
+  const it = DriveApp.getFolderById('1NIffSDtuzpncCW7tdQV2yqmDnqtGc0MH').getFiles(), por = {}, vistos = {};
+  while (it.hasNext()) {
+    const f = it.next(), nome = f.getName();
+    if (vistos[nome]) continue; vistos[nome] = 1;
+    let g = null; try { g = m19ExifGps_(f.getBlob().getBytes().slice(0, 131072)); } catch (e) {}
+    if (!g || g.lat == null) continue;
+    let best = null;
+    prots.forEach(function (q) { const d = dist(g.lat, g.lon, q.lat, q.lon); if (!best || d < best.d) best = { p: q.p, d: d }; });
+    if (best && best.d <= 60) (por[best.p] = por[best.p] || []).push({ id: f.getId(), nome: nome, data: g.data, lat: g.lat, lon: g.lon });
+  }
+  const log = [], token = ScriptApp.getOAuthToken();
+  Object.keys(por).sort().forEach(function (prot) {
+    if (Date.now() - t0 > 270000) { log.push(prot + ': ficou para a próxima execução'); return; }
+    try {
+      const row = m19Linha_(sh, prot); if (!row) { log.push(prot + ': linha não encontrada'); return; }
+      const lin = sh.getRange(row, 1, 1, M19.CABEC.length).getValues()[0];
+      const jsonArq = DriveApp.getFileById(m19Id_(lin[M19COL['Registro (JSON)'] - 1]));
+      const r = m19Normaliza_(JSON.parse(jsonArq.getBlob().getDataAsString()));
+      r.fotosKolling = r.fotosKolling || [];
+      const novas = por[prot].filter(function (x) { return r.fotosKolling.indexOf(x.nome) < 0; }).sort(function (a, b) { return a.nome < b.nome ? -1 : 1; });
+      if (!novas.length) { log.push(prot + ': nada novo'); return; }
+      const pasta = m19PastaFotos_(cfg, prot), vis = r.visitas[r.visitas.length - 1];
+      vis.fotos = vis.fotos || [];
+      novas.forEach(function (x) {
+        let blob;
+        try {
+          const resp = UrlFetchApp.fetch('https://drive.google.com/thumbnail?id=' + x.id + '&sz=w1600', { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+          if (resp.getResponseCode() === 200 && /image/.test(resp.getHeaders()['Content-Type'] || '')) blob = resp.getBlob();
+        } catch (e) {}
+        if (!blob) blob = DriveApp.getFileById(x.id).getBlob();
+        blob.setName(prot + ' – Kolling – ' + x.nome);
+        vis.fotos.push(pasta.createFile(blob).getId());
+        r.fotosKolling.push(x.nome);
+      });
+      vis.semFotos = false; vis.motivoSemFotos = '';
+      r.correcoes = r.correcoes || [];
+      r.correcoes.push({ campo: 'fotos', de: '', para: novas.length + ' foto(s) do Guarda Municipal Kolling (GPS a até 60 m do endereço)', em: new Date().toISOString(), origem: 'Pasta KOLLING no Drive' });
+      r.updatedAt = new Date().toISOString();
+      jsonArq.setContent(JSON.stringify(r));
+      atualizarAuto_(sh, row, true);
+      log.push(prot + ': +' + novas.length + ' fotos');
+    } catch (e) { log.push(prot + ': ERRO ' + e.message); }
+  });
+  Logger.log(log.join('\n'));
+}
+
+/* Fotos da Rua Erva Mate (07/12, 14h45–14h56): o endereço está carimbado nas próprias fotos.
+ * 392 → 0019 (nº 400 na ficha), 360 → 0017 (nº 352), 68 → 0020 (conta de luz da Rua Erva Mate, 68).
+ * Junta as fotos e troca a coordenada aproximada (meio da rua) pela média do GPS das fotos. */
+function anexarFotosKollingErvaMate() {
+  const mapa = {
+    'M19-2026-0019': ['TimePhoto_20261207_144542.jpg'],
+    'M19-2026-0017': ['TimePhoto_20261207_144715.jpg', 'TimePhoto_20261207_144721.jpg', 'TimePhoto_20261207_144751.jpg'],
+    'M19-2026-0020': ['TimePhoto_20261207_145137.jpg', 'TimePhoto_20261207_145221.jpg', 'TimePhoto_20261207_145311.jpg', 'TimePhoto_20261207_145328.jpg', 'TimePhoto_20261207_145605.jpg']
+  };
+  const cfg = m19Cfg_(), sh = cfg.sh, token = ScriptApp.getOAuthToken(), log = [], arq = {};
+  const it = DriveApp.getFolderById('1NIffSDtuzpncCW7tdQV2yqmDnqtGc0MH').getFiles();
+  while (it.hasNext()) { const f = it.next(); if (!arq[f.getName()]) arq[f.getName()] = f; }
+  Object.keys(mapa).forEach(function (prot) {
+    try {
+      const row = m19Linha_(sh, prot); if (!row) { log.push(prot + ': linha não encontrada'); return; }
+      const lin = sh.getRange(row, 1, 1, M19.CABEC.length).getValues()[0];
+      const jsonArq = DriveApp.getFileById(m19Id_(lin[M19COL['Registro (JSON)'] - 1]));
+      const r = m19Normaliza_(JSON.parse(jsonArq.getBlob().getDataAsString()));
+      r.fotosKolling = r.fotosKolling || []; r.correcoes = r.correcoes || [];
+      const pasta = m19PastaFotos_(cfg, prot), vis = r.visitas[r.visitas.length - 1], agora = new Date().toISOString();
+      vis.fotos = vis.fotos || [];
+      let sLat = 0, sLon = 0, k = 0, n = 0;
+      mapa[prot].forEach(function (nome) {
+        const f = arq[nome]; if (!f) { log.push(prot + ': ' + nome + ' não achada'); return; }
+        const g = m19ExifGps_(f.getBlob().getBytes().slice(0, 131072));
+        if (g && g.lat != null) { sLat += g.lat; sLon += g.lon; k++; }
+        if (r.fotosKolling.indexOf(nome) >= 0) return;
+        let blob;
+        try {
+          const resp = UrlFetchApp.fetch('https://drive.google.com/thumbnail?id=' + f.getId() + '&sz=w1600', { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+          if (resp.getResponseCode() === 200 && /image/.test(resp.getHeaders()['Content-Type'] || '')) blob = resp.getBlob();
+        } catch (e) {}
+        if (!blob) blob = f.getBlob();
+        blob.setName(prot + ' – Kolling – ' + nome);
+        vis.fotos.push(pasta.createFile(blob).getId()); r.fotosKolling.push(nome); n++;
+      });
+      if (n) { vis.semFotos = false; vis.motivoSemFotos = '';
+        r.correcoes.push({ campo: 'fotos', de: '', para: n + ' foto(s) do Guarda Municipal Kolling (endereço carimbado na foto)', em: agora, origem: 'Pasta KOLLING no Drive' }); }
+      if (k) {
+        const lat = +(sLat / k).toFixed(7), lon = +(sLon / k).toFixed(7);
+        if (r.lat !== lat || r.lon !== lon) {
+          r.correcoes.push({ campo: 'coordenadas', de: r.lat + ', ' + r.lon, para: lat + ', ' + lon, em: agora, origem: 'GPS das fotos do Guarda Municipal Kolling' });
+          r.lat = lat; r.lon = lon; r.locationLink = 'https://maps.google.com/?q=' + lat + ',' + lon;
+          r.visitas.forEach(function (vi) { vi.lat = lat; vi.lon = lon; vi.locationLink = r.locationLink; });
+        }
+      }
+      r.updatedAt = agora;
+      jsonArq.setContent(JSON.stringify(r));
+      atualizarAuto_(sh, row, true);
+      log.push(prot + ': +' + n + ' fotos, coordenada ' + r.lat + ', ' + r.lon);
+    } catch (e) { log.push(prot + ': ERRO ' + e.message); }
+  });
+  Logger.log(log.join('\n'));
+}
