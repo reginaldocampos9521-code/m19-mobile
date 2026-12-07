@@ -5,7 +5,7 @@
  * Um protocolo = um atendimento, que pode receber várias visitas (de vistoriadores diferentes).
  * ========================================================================== */
 const M19 = {
-  STATUS: ['Em atendimento', 'Pendente de revisão', 'Aprovado', 'Complementar', 'Refazer', 'Arquivado', 'Cancelado', 'Duplicado', 'Excluir (teste)'],
+  STATUS: ['Em atendimento', 'Pendente de revisão', 'Concluído', 'Aprovado', 'Complementar', 'Refazer', 'Arquivado', 'Cancelado', 'Duplicado', 'Excluir (teste)'],
   CABEC: ['Protocolo', 'Recebido em', 'Data da vistoria', 'Vistoriador', 'Tipo', 'Endereço', 'Bairro/localidade',
     'Solicitante', 'Situação', 'Observações da revisão', 'Revisor', 'Data da revisão',
     'Auto (Doc)', 'Auto (PDF)', 'Fotos', 'Registro (JSON)', 'ID interno', 'Material', 'Situação da entrega', 'Visitas',
@@ -24,6 +24,8 @@ const M19SIT = {
     x: 'Há etapas de atendimento em aberto (por exemplo, entrega de materiais). O auto será encaminhado à revisão técnica quando o atendimento for concluído.' },
   'Pendente de revisão': { bg: '#fff4e5', fg: '#8a4b00', t: 'MINUTA – PENDENTE DE REVISÃO TÉCNICA',
     x: 'Registro de campo gerado automaticamente pelo M19 Mobile. Não constitui interdição, liberação de uso ou certificação de estabilidade até a revisão e assinatura pelos responsáveis.' },
+  'Concluído': { bg: '#e6f4ea', fg: '#14652f', t: 'AUTO EMITIDO POR RESPONSÁVEL TÉCNICO',
+    x: 'Vistoria realizada por responsável técnico (técnico em construção civil ou engenheiro); dispensada a revisão técnica.' },
   'Aprovado': { bg: '#e6f4ea', fg: '#14652f', t: 'AUTO APROVADO NA REVISÃO TÉCNICA', x: '' },
   'Complementar': { bg: '#fff8d6', fg: '#7a5d00', t: 'COMPLEMENTAÇÃO SOLICITADA',
     x: 'A equipe deve registrar uma visita de complemento neste mesmo protocolo, atendendo às observações da revisão.' },
@@ -188,7 +190,7 @@ function m19Receber_(reg, dados) {
     if (r.lat == null && reg.lat != null) { r.lat = reg.lat; r.lon = reg.lon; }
     visita.n = r.visitas.length + 1;
     r.visitas.push(visita);
-    situacao = concluido ? 'Pendente de revisão' : 'Em atendimento';
+    situacao = concluido ? (m19DispensaRevisao_(r) ? 'Concluído' : 'Pendente de revisão') : 'Em atendimento';
     r.reviewStatus = situacao; r.updatedAt = agora;
     if (novo) arqJson = DriveApp.getFolderById(PASTA).createFile('M19_' + r.protocolo + '.json', JSON.stringify(r), MimeType.PLAIN_TEXT);
     else arqJson.setContent(JSON.stringify(r));
@@ -245,7 +247,7 @@ function m19Receber_(reg, dados) {
     auto = { doc: doc.getUrl(), pdf: pdf, planilha: cfg.ss.getUrl() };
   } catch (e) { console.error('Auto de Vistoria', e); }
   try { avisar_(m19Achata_(r, visita), arqJson, auto); } catch (e) { console.error('E-mail', e); }
-  return r.protocolo + ' · ' + (situacao === 'Em atendimento' ? 'atendimento em andamento (visita ' + visita.n + ')' : 'enviado para revisão técnica');
+  return r.protocolo + ' · ' + (situacao === 'Em atendimento' ? 'atendimento em andamento (visita ' + visita.n + ')' : (situacao === 'Concluído' ? 'atendimento concluído' : 'enviado para revisão técnica'));
 }
 
 /* Consulta de protocolo para o formulário de complemento */
@@ -332,13 +334,13 @@ function aoEditarControle(e) {
       continue;
     }
     if (!naSituacao) continue;
-    if (!v[M19COL['Revisor'] - 1]) {
+    if (sit !== 'Concluído' && !v[M19COL['Revisor'] - 1]) {
       const u = m19Usuario_(e);
       const p = u ? m19Revisor_(sh.getParent(), '', u) : null;
       if (p) sh.getRange(row, M19COL['Revisor']).setValue(p.nome);
     }
-    sh.getRange(row, M19COL['Data da revisão']).setValue(new Date());
-    try { atualizarAuto_(sh, row); } catch (err) { sh.getRange(row, M19COL['Observações da revisão']).setNote('Falha ao regerar o Auto: ' + err.message); }
+    if (sit !== 'Concluído') sh.getRange(row, M19COL['Data da revisão']).setValue(new Date());
+    try { atualizarAuto_(sh, row, sit === 'Concluído'); } catch (err) { sh.getRange(row, M19COL['Observações da revisão']).setNote('Falha ao regerar o Auto: ' + err.message); }
   }
 }
 
@@ -655,7 +657,7 @@ function m19Render_(doc, r, rev) {
     .setAlignment(H.CENTER).setSpacingAfter(6);
   const s = M19SIT[rev.situacao] || M19SIT['Pendente de revisão'];
   const linhas = [s.t];
-  if (['Em atendimento', 'Pendente de revisão'].indexOf(rev.situacao) < 0) linhas.push('Revisão em ' + (rev.data || '—') + (rev.revisor ? ' por ' + rev.revisor : '') + '.');
+  if (['Em atendimento', 'Pendente de revisão', 'Concluído'].indexOf(rev.situacao) < 0) linhas.push('Revisão em ' + (rev.data || '—') + (rev.revisor ? ' por ' + rev.revisor : '') + '.');
   if (rev.obs) linhas.push('Observações da revisão: ' + rev.obs);
   if (s.x) linhas.push(s.x);
   m19Caixa_(b, linhas, s.bg, s.fg, true);
@@ -710,7 +712,8 @@ function m19Render_(doc, r, rev) {
   else m19Caixa_(b, ['Nenhum material registrado.'], null, null, false);
 
   m19Secao_(b, '7. Revisão técnica');
-  m19Kv_(b, [['Situação', rev.situacao], ['Observações da revisão', rev.obs], ['Responsável pela revisão', rev.revisor],
+  if (rev.situacao === 'Concluído') m19Kv_(b, [['Situação', 'Concluído'], ['Revisão técnica', 'Dispensada: vistoria realizada por responsável técnico']]);
+  else m19Kv_(b, [['Situação', rev.situacao], ['Observações da revisão', rev.obs], ['Responsável pela revisão', rev.revisor],
     ['Cargo', rev.cargo], ['Registro profissional / matrícula', rev.registro], ['Data da revisão', rev.data]]);
 
   // Assinatura do solicitante: a última colhida em campo; sem assinatura, linha em branco para coleta
@@ -739,7 +742,7 @@ function m19Render_(doc, r, rev) {
   const ass = m19Responsaveis_(r).map(function (v) {
     return '______________________________\n' + v.technician + '\n' + v.inspectorRole + '\nMatrícula ' + v.inspectorRegistration + '\nResponsável por visita';
   });
-  ass.push(rev.revisor
+  if (rev.situacao !== 'Concluído') ass.push(rev.revisor
     ? '______________________________\n' + rev.revisor + (rev.cargo ? '\n' + rev.cargo : '') + (rev.registro ? '\n' + rev.registro : '') + '\nResponsável pela revisão técnica'
     : '______________________________\nResponsável pela revisão técnica');
   for (let i = 0; i < ass.length; i += 2) {
@@ -906,4 +909,31 @@ function m19Rota_(req) {
     return { ok: true, dados: m19Detalhe_(req.protocolo) };
   }
   return { ok: true, protocolo: enviarVistoria(req.chave, req.dados) };
+}
+
+/* ---------- Vistorias de responsável técnico dispensam revisão ----------
+ * Vistoria concluída por técnico em construção civil (Rafael Ribeiro Lubarino) ou por engenheiro
+ * vai direto para "Concluído", sem passar por "Pendente de revisão".
+ */
+function m19DispensaRevisao_(r) {
+  return (r.visitas || []).some(function (v) {
+    return /lubarino/i.test(v.technician || '') || /engenh/i.test(v.inspectorRole || '') || /engenh/i.test(v.technician || '');
+  });
+}
+/* Passa para "Concluído" os protocolos pendentes de revisão feitos por responsável técnico (rodar uma vez) */
+function concluirSemRevisaoM19() {
+  const cfg = m19Cfg_(), sh = cfg.sh, n = sh.getLastRow(), log = [];
+  if (n < 2) return;
+  const v = sh.getRange(2, 1, n - 1, M19.CABEC.length).getValues();
+  v.forEach(function (l, i) {
+    if (l[M19COL['Situação'] - 1] !== 'Pendente de revisão' || !l[M19COL['Registro (JSON)'] - 1]) return;
+    try {
+      const r = m19Normaliza_(JSON.parse(DriveApp.getFileById(m19Id_(l[M19COL['Registro (JSON)'] - 1])).getBlob().getDataAsString()));
+      if (!m19DispensaRevisao_(r)) return;
+      sh.getRange(i + 2, M19COL['Situação']).setValue('Concluído');
+      atualizarAuto_(sh, i + 2, true);
+      log.push(l[0] + ': Concluído');
+    } catch (e) { log.push(l[0] + ': ERRO ' + e.message); }
+  });
+  Logger.log(log.join('\n') || 'Nenhum protocolo pendente de responsável técnico.');
 }
