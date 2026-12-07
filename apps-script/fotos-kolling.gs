@@ -203,3 +203,24 @@ function tirarDocumentos0020() {
   atualizarAuto_(sh, row, true);
   Logger.log('retiradas do registro: ' + n + '\n' + log.join('\n'));
 }
+
+/* 0033: na vistoria não foram constatados danos nas telhas; sem entrega de material (informado pelo Coordenador em 07/12) */
+function semDanos0033() {
+  const cfg = m19Cfg_(), sh = cfg.sh, row = m19Linha_(sh, 'M19-2026-0033');
+  const lin = sh.getRange(row, 1, 1, M19.CABEC.length).getValues()[0];
+  const jsonArq = DriveApp.getFileById(m19Id_(lin[M19COL['Registro (JSON)'] - 1]));
+  const r = m19Normaliza_(JSON.parse(jsonArq.getBlob().getDataAsString()));
+  const v = r.visitas[0], agora = new Date().toISOString();
+  r.correcoes = r.correcoes || [];
+  r.correcoes.push({ campo: 'constatação', de: v.findings + ' / ' + v.technicalOpinion + ' / ' + v.deliveryStatus, para: 'sem danos nas telhas; sem material', em: agora, origem: 'Informado pelo Coordenador em 07/12/2026' });
+  v.findings = 'Não foram constatados danos nas telhas da cobertura.';
+  v.technicalOpinion = 'Não houve necessidade de entrega de material. Ficha em papel sem assinatura do morador.';
+  v.materials = []; v.deliveryStatus = 'Não se aplica';
+  r.materials = []; r.deliveryStatus = 'Não se aplica'; r.updatedAt = agora;
+  jsonArq.setContent(JSON.stringify(r));
+  sh.getRange(row, M19COL['Material']).setValue('');
+  sh.getRange(row, M19COL['Situação da entrega']).setValue('Não se aplica');
+  sh.getRange(row, M19COL['Situação']).setValue('Concluído');
+  atualizarAuto_(sh, row, true);
+  Logger.log('0033 concluído sem danos');
+}
