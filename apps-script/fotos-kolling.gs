@@ -224,3 +224,15 @@ function semDanos0033() {
   atualizarAuto_(sh, row, true);
   Logger.log('0033 concluído sem danos');
 }
+
+/* 0028: entregues 6 telhas e 3 cumeeiras (informado pelo Coordenador em 07/12); tira a pendência */
+function entrega0028() {
+  const cfg = m19Cfg_(), sh = cfg.sh, row = m19Linha_(sh, 'M19-2026-0028');
+  const lin = sh.getRange(row, 1, 1, M19.CABEC.length).getValues()[0];
+  const jsonArq = DriveApp.getFileById(m19Id_(lin[M19COL['Registro (JSON)'] - 1]));
+  const r = m19Normaliza_(JSON.parse(jsonArq.getBlob().getDataAsString()));
+  r.visitas.forEach(function (vi) { vi.technicalOpinion = String(vi.technicalOpinion || '').replace(/\s*Pendente: 2 telhas e 2 cumeeiras \(a quantificar após a chuva\)\./, '').trim(); });
+  jsonArq.setContent(JSON.stringify(r));
+  Logger.log(f06Ajustar_(cfg, 'M19-2026-0028', { mat: [f06Lona_(1), f06Telha_(6, '5 mm', ''), f06Cumeeira_(3)],
+    obsMat: 'Telhas e cumeeiras entregues após a vistoria (6 telhas e 3 cumeeiras).' }));
+}
