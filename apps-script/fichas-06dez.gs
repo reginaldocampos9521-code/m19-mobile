@@ -83,8 +83,8 @@ function f06Ajustar_(cfg, prot, a) {
     const v1 = r.visitas[0];
     if (String(v1.technicalOpinion || '').indexOf(a.obsMat) < 0) { v1.technicalOpinion = [v1.technicalOpinion, a.obsMat].filter(Boolean).join(' '); feitos.push('observação'); }
   }
-  // Localização: só preenche quando não há GPS
-  if ((r.lat == null || r.lon == null) && a.geo) {
+  // Localização: só preenche quando não há GPS (ou quando forceGeo)
+  if (a.geo && (a.forceGeo ? (r.lat !== a.geo[0] || r.lon !== a.geo[1]) : (r.lat == null || r.lon == null))) {
     r.lat = a.geo[0]; r.lon = a.geo[1];
     r.coordOrigem = F06.GEO + (a.geoObs ? ' (' + a.geoObs + ')' : '');
     r.correcoes.push({ campo: 'coordenadas', de: '', para: a.geo.join(','), em: agora, origem: r.coordOrigem });
@@ -170,3 +170,19 @@ function fichas06DezNovos() {
   Logger.log(log.join('\n'));
 }
 function f06Norm_(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
+
+/* Ajuste de 07/12/2026, conforme o coordenador: 0024 é o nº 52; hotel recebeu 3 lonas 5 x 6; nomes das fichas */
+const F06_AJUSTE2 = {
+  'M19-2026-0024': { address: 'Rua das Oliveiras, 52', geo: [-29.7660197, -52.4442593], forceGeo: true,
+    geoObs: 'endereço nº 52 confirmado pelo coordenador' },
+  'M19-2026-0015': { mat: [f06Lona_(3)] },
+  'M19-2026-0003': { requester: 'Bruno Franke' },
+  'M19-2026-0004': { requester: 'Elias da Rosa' }
+};
+function fichas06DezAjuste2() {
+  const cfg = m19Cfg_(), log = [];
+  Object.keys(F06_AJUSTE2).forEach(function (prot) {
+    try { log.push(f06Ajustar_(cfg, prot, F06_AJUSTE2[prot])); } catch (e) { log.push(prot + ': ERRO ' + e.message); }
+  });
+  Logger.log(log.join('\n'));
+}
