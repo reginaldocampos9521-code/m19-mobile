@@ -119,7 +119,7 @@ legend{font-weight:700;padding:0 4px}
 <script>
 {
 const URL_ENVIO='https://script.google.com/macros/s/AKfycbyUd9BlMSmUNPRoKvhOuEdh3syJH3di1RUwz_2jOgl0FGdfEzvmQlt0KKI5pdUT7eMhJg/exec';
-const CHAVE=new URLSearchParams(location.search).get('chave')||'';
+const CHAVE=((new URLSearchParams(location.search).get('chave')||'').match(/^[0-9a-f]{48}/i)||[''])[0].toLowerCase();
 const form=document.getElementById('f'),estado=document.getElementById('estado'),botao=document.getElementById('enviar');
 const gps=document.getElementById('gps'),gpsStatus=document.getElementById('gps-status'),link=form.elements.locationLink;
 let id=crypto.randomUUID(),linkAuto=true;
