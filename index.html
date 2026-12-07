@@ -64,7 +64,7 @@ legend{font-weight:700;padding:0 4px}
 <label><input type="radio" name="recordType" value="vistoria"><span>Vistoria técnica completa<br><small>Vistoria em visita única, enviada direto para revisão técnica.</small></span></label>
 </div>
 <div id="boxProt" class="oculto">
-<label>Protocolo do atendimento<input id="refProtocol" placeholder="M19-2026-0001" autocapitalize="characters" maxlength="20"></label>
+<label>Protocolo do atendimento<input id="refProtocol" placeholder="Só o número: 3, 03 ou 0003" autocapitalize="characters" maxlength="20" enterkeyhint="search"></label>
 <button type="button" id="buscar" class="sec">Buscar atendimento</button>
 <div id="achado" class="achado oculto" role="status"></div>
 </div>
@@ -143,9 +143,16 @@ function atualizaTipo(){const t=tipoSel();boxProt.classList.toggle('oculto',t!==
 form.querySelectorAll('[name=recordType]').forEach(r=>r.onchange=atualizaTipo);
 semF.onchange=()=>boxMot.classList.toggle('oculto',!semF.checked);
 motSel.onchange=()=>boxOutro.classList.toggle('oculto',motSel.value!=='Outro');
+refP.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('buscar').click()}});
+refP.addEventListener('change',()=>{if(refP.value.trim()&&refP.value.trim().toUpperCase()!==protOk)document.getElementById('buscar').click()});
 async function chamar(corpo){const r=await fetch(URL_ENVIO,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(corpo)});const j=await r.json();if(!j.ok)throw Error(j.erro||'Falha na comunicação.');return j}
+let buscando=false;
 document.getElementById('buscar').onclick=async()=>{
- const p=refP.value.trim();if(!p){refP.focus();return}
+ if(buscando)return;
+ let p=refP.value.trim().toUpperCase().replace(/\s+/g,'');if(!p){refP.focus();return}
+ if(/^\d{1,4}$/.test(p))p='M19-'+new Date().getFullYear()+'-'+('000'+p).slice(-4);
+ else{const m=p.match(/^(?:M19)?-?(\d{4})-(\d{1,4})$/);if(m)p='M19-'+m[1]+'-'+('000'+m[2]).slice(-4)}
+ refP.value=p;buscando=true;
  achado.classList.remove('oculto');achado.textContent='Buscando…';protOk='';
  try{const d=(await chamar({acao:'consultar',chave:CHAVE,protocolo:p})).dados;
   if(d.anexadoA)throw Error('O protocolo '+d.protocolo+' é um registro duplicado e foi anexado ao '+d.anexadoA+'. Use o protocolo '+d.anexadoA+'.');
@@ -154,6 +161,7 @@ document.getElementById('buscar').onclick=async()=>{
   protOk=d.protocolo;refP.value=d.protocolo;
   achado.textContent='✔ '+d.protocolo+' · '+d.address+(d.district?' – '+d.district:'')+' · '+d.situacao+' · '+d.visitas+(d.visitas===1?' visita':' visitas')+(d.material?' · Já entregue: '+d.material:'');
  }catch(e){achado.textContent=(e&&e.message&&e.message!=='Failed to fetch')?e.message:'Não foi possível consultar. Verifique a internet.';travar(false)}
+ finally{buscando=false}
 };
 const MEUS=['technician','inspectorRole','inspectorRegistration'];
 function lerMeus(){try{return JSON.parse(localStorage.getItem('m19_vistoriador')||'null')}catch(e){return null}}
