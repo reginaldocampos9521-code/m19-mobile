@@ -45,6 +45,12 @@ legend{font-weight:700;padding:0 4px}
 .ass span{position:absolute;left:12px;right:12px;bottom:34px;border-top:1px solid #aab9c8;pointer-events:none}
 .ass small{position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#8a99ab;font-size:13px;pointer-events:none}
 .ass.ok small{display:none}
+.ficha{border:1px solid #c9d1e6;border-radius:8px;padding:10px;margin:8px 0;font-size:14px;background:#fff}
+.ficha h3{margin:4px 0 6px;font-size:15px;color:#1f2f6b}.ficha h4{margin:12px 0 4px;font-size:14px;color:#1f2f6b;border-top:1px solid #dde3f0;padding-top:8px}
+.ficha dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:0}.ficha dt{color:#555}.ficha dd{margin:0;white-space:pre-wrap;word-break:break-word}
+.ficha .txt{white-space:pre-wrap;background:#f6f7fb;border-radius:6px;padding:6px;margin:2px 0 6px}
+.ficha .fts{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:6px 0}.ficha .fts img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;cursor:zoom-in}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:99}.zoom img{max-width:96vw;max-height:92vh}
 </style>
 </head>
 <body>
@@ -67,6 +73,7 @@ legend{font-weight:700;padding:0 4px}
 <label>Protocolo do atendimento<input id="refProtocol" placeholder="Só o número: 3, 03 ou 0003" autocapitalize="characters" maxlength="20" enterkeyhint="search"></label>
 <button type="button" id="buscar" class="sec">Buscar atendimento</button>
 <div id="achado" class="achado oculto" role="status"></div>
+<div id="ficha" class="ficha oculto"></div>
 </div>
 </fieldset>
 <p class="nota" id="lembrete" style="display:none">Seus dados foram preenchidos automaticamente. <a href="#" id="esquecer">Não sou eu – limpar</a></p>
@@ -139,14 +146,34 @@ function travar(v){fixos.forEach(n=>{const el=form.elements[n];if(el.tagName==='
 function atualizaTipo(){const t=tipoSel();boxProt.classList.toggle('oculto',t!=='complemento');
  document.getElementById('boxSol').classList.toggle('oculto',t==='complemento');document.getElementById('boxRel').classList.toggle('oculto',t==='complemento');
  document.getElementById('boxConc').classList.toggle('oculto',t==='vistoria');
- if(t!=='complemento'){protOk='';achado.classList.add('oculto');travar(false)}}
+ if(t!=='complemento'){protOk='';achado.classList.add('oculto');document.getElementById('ficha').classList.add('oculto');travar(false)}}
 form.querySelectorAll('[name=recordType]').forEach(r=>r.onchange=atualizaTipo);
 semF.onchange=()=>boxMot.classList.toggle('oculto',!semF.checked);
 motSel.onchange=()=>boxOutro.classList.toggle('oculto',motSel.value!=='Outro');
 refP.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('buscar').click()}});
 refP.addEventListener('change',()=>{if(refP.value.trim()&&refP.value.trim().toUpperCase()!==protOk)document.getElementById('buscar').click()});
 async function chamar(corpo){const r=await fetch(URL_ENVIO,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(corpo)});const j=await r.json();if(!j.ok)throw Error(j.erro||'Falha na comunicação.');return j}
-let buscando=false;
+let buscando=false;const ficha=document.getElementById('ficha');
+const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kv=l=>'<dl>'+l.filter(x=>x[1]).map(x=>'<dt>'+esc(x[0])+'</dt><dd>'+x[1]+'</dd>').join('')+'</dl>';
+const lnk=u=>u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">abrir mapa</a>':'';
+async function carregarFicha(p){
+ ficha.classList.remove('oculto');ficha.innerHTML='Carregando a ficha completa e as fotos…';
+ try{const f=(await chamar({acao:'detalhe',chave:CHAVE,protocolo:p})).dados;if(protOk!==f.protocolo)return;
+  let h='<h3>Ficha do atendimento '+esc(f.protocolo)+'</h3>'+kv([['Situação',esc(f.situacao)],['Evento',esc(f.event)],['Tipo',esc(f.kind)],['Aberto em',esc(f.abertoEm)],['Endereço',esc(f.address)+(f.district?' – '+esc(f.district):'')],['Local',lnk(f.mapa)],['Material entregue',esc(f.material)],['Duplicados anexados',esc((f.anexados||[]).join(', '))]]);
+  h+='<h4>Solicitação</h4>'+kv([['Solicitante',esc(f.requester)],['CPF/CNPJ',esc(f.taxId)],['Telefone',esc(f.requestPhone)],['Data',esc(f.requestDate)]])+(f.requestNarrative?'<div class="txt">'+esc(f.requestNarrative)+'</div>':'');
+  (f.visitas||[]).forEach(v=>{
+   h+='<h4>Visita '+v.n+' – '+esc(v.tipo)+(v.data?' – '+esc(v.data):'')+(v.anexadoDe?' (anexada de '+esc(v.anexadoDe)+')':'')+'</h4>'+kv([['Responsável',esc(v.technician)+(v.inspectorRole?' – '+esc(v.inspectorRole):'')+(v.inspectorRegistration?' (mat. '+esc(v.inspectorRegistration)+')':'')],['Registrada em',esc(v.registradaEm)],['Local da visita',lnk(v.mapa)],['Entrega',esc(v.deliveryStatus)],['Material',esc((v.materials||[]).map(m=>m.item+' '+String(m.qty).replace('.',',')+' '+m.unit+(m.detail?' ('+m.detail+')':'')).join('; '))],['Assinatura',v.assinatura?'Colhida – '+esc(v.assinatura):(v.assinaturaRecusa?'Não colhida (ausente ou recusou)':'')]]);
+   if(v.findings)h+='<b>Situação constatada</b><div class="txt">'+esc(v.findings)+'</div>';
+   if(v.technicalOpinion)h+='<b>Parecer</b><div class="txt">'+esc(v.technicalOpinion)+'</div>';
+   if(v.semFotos)h+='<div>Sem fotos'+(v.motivoSemFotos?' – '+esc(v.motivoSemFotos):'')+'</div>';
+   else if((v.fotos||[]).length)h+='<b>Fotos ('+v.nFotos+')</b><div class="fts">'+v.fotos.map(u=>/^data:image\//.test(u)?'<img src="'+u+'" alt="Foto da visita '+v.n+'">':'').join('')+'</div>';
+   else if(v.nFotos)h+='<div>'+v.nFotos+' foto(s) no Auto de Vistoria (miniatura indisponível).</div>';
+  });
+  ficha.innerHTML=h;
+ }catch(e){ficha.innerHTML='Não foi possível carregar a ficha completa: '+esc(e.message||e)}
+}
+ficha.addEventListener('click',e=>{if(e.target.tagName==='IMG'){const z=document.createElement('div');z.className='zoom';z.innerHTML='<img src="'+e.target.src+'">';z.onclick=()=>z.remove();document.body.appendChild(z)}});
 document.getElementById('buscar').onclick=async()=>{
  if(buscando)return;
  let p=refP.value.trim().toUpperCase().replace(/\s+/g,'');if(!p){refP.focus();return}
@@ -160,7 +187,8 @@ document.getElementById('buscar').onclick=async()=>{
   form.elements.event.value=d.event||'';form.elements.kind.value=d.kind||form.elements.kind.value;form.elements.address.value=d.address||'';form.elements.district.value=d.district||'';travar(true);
   protOk=d.protocolo;refP.value=d.protocolo;
   achado.textContent='✔ '+d.protocolo+' · '+d.address+(d.district?' – '+d.district:'')+' · '+d.situacao+' · '+d.visitas+(d.visitas===1?' visita':' visitas')+(d.material?' · Já entregue: '+d.material:'');
- }catch(e){achado.textContent=(e&&e.message&&e.message!=='Failed to fetch')?e.message:'Não foi possível consultar. Verifique a internet.';travar(false)}
+  carregarFicha(d.protocolo);
+ }catch(e){ficha.classList.add('oculto');achado.textContent=(e&&e.message&&e.message!=='Failed to fetch')?e.message:'Não foi possível consultar. Verifique a internet.';travar(false)}
  finally{buscando=false}
 };
 const MEUS=['technician','inspectorRole','inspectorRegistration'];
@@ -224,7 +252,7 @@ form.onsubmit=async ev=>{
   const vazios=[...mats.querySelectorAll('.mat')].filter(d=>!(Number(d.querySelector('[data-k=qty]').value)>0));if(vazios.length)throw Error('Informe a quantidade de cada material ou remova o item.');
   travar(false);const dados={...Object.fromEntries(new FormData(form)),photos,id,materials:lerMats(),deliveryStatus:entrega.value,recordType:t,refProtocol:protOk,semFotos:semF.checked&&!arqs.length?'sim':'',motivoSemFotos:motivo,concluido:document.getElementById('concluido').checked?'sim':'',...assDados()};if(t==='complemento')travar(true);
   const j=await chamar({chave:CHAVE,dados});
-  guardarMeus(dados);form.reset();preencherMeus();mats.innerHTML='';protOk='';achado.classList.add('oculto');travar(false);boxMot.classList.add('oculto');atualizaTipo();gpsStatus.textContent='Você também pode digitar as coordenadas.';setDate();id=crypto.randomUUID();linkAuto=true;assNome.value='';delete assNome.dataset.mexeu;assNao.checked=false;assTam();
+  guardarMeus(dados);form.reset();preencherMeus();mats.innerHTML='';protOk='';achado.classList.add('oculto');document.getElementById('ficha').classList.add('oculto');travar(false);boxMot.classList.add('oculto');atualizaTipo();gpsStatus.textContent='Você também pode digitar as coordenadas.';setDate();id=crypto.randomUUID();linkAuto=true;assNome.value='';delete assNome.dataset.mexeu;assNao.checked=false;assTam();
   msg('Registro recebido. Protocolo: '+j.protocolo+'. Anote o número para as próximas visitas.','ok');
  }catch(e){msg((e&&e.message&&e.message!=='Failed to fetch')?e.message:'Falha no envio. Verifique a internet e tente novamente com esta ficha aberta.','erro')}
  finally{botao.disabled=!CHAVE;window.scrollTo(0,0)}

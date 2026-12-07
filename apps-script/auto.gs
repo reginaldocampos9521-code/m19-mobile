@@ -260,6 +260,45 @@ function m19Consultar_(protocolo) {
     anexadoA: sit === 'Duplicado' ? String(v[M19COL['Protocolo principal'] - 1] || r.anexadoA || '').trim() : '' };
 }
 
+/* ---------- Ficha completa para consulta na página (dados, visitas e miniaturas das fotos) ---------- */
+function m19Detalhe_(protocolo) {
+  const cfg = m19Cfg_(); const prot = m19Prot_(protocolo);
+  const row = m19Linha_(cfg.sh, prot);
+  if (!row) throw Error('Protocolo ' + prot + ' não encontrado.');
+  const v = cfg.sh.getRange(row, 1, 1, M19.CABEC.length).getValues()[0];
+  const r = m19Normaliza_(JSON.parse(DriveApp.getFileById(m19Id_(v[M19COL['Registro (JSON)'] - 1])).getBlob().getDataAsString()));
+  // Miniaturas: busca todas de uma vez no serviço de miniaturas do Drive
+  const pedidos = [], destino = [];
+  const token = ScriptApp.getOAuthToken();
+  r.visitas.forEach(function (vi, k) { (vi.fotos || []).slice(0, 20).forEach(function (id) {
+    pedidos.push({ url: 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w480', headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+    destino.push(k); }); });
+  const mini = r.visitas.map(function () { return []; });
+  if (pedidos.length) {
+    let resp = [];
+    try { resp = UrlFetchApp.fetchAll(pedidos); } catch (e) { console.error('Miniaturas', e); }
+    resp.forEach(function (x, i) {
+      if (x.getResponseCode() === 200 && /^image\//.test(x.getHeaders()['Content-Type'] || '')) {
+        mini[destino[i]].push('data:' + x.getHeaders()['Content-Type'] + ';base64,' + Utilities.base64Encode(x.getContent()));
+      }
+    });
+  }
+  r.visitas.forEach(function (vi, k) { if (!mini[k].length && (vi.fotosDados || []).length) mini[k] = vi.fotosDados.slice(0, 20); });
+  const dh = function (s) { return s ? Utilities.formatDate(new Date(s), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') : ''; };
+  return { protocolo: prot, situacao: v[M19COL['Situação'] - 1], event: r.event, kind: r.kind, address: r.address, district: r.district,
+    abertoEm: dh(r.receivedAt), requester: r.requester || '', taxId: r.taxId || '', requestPhone: r.requestPhone || '',
+    requestDate: m19DataHora_(r.requestDate), requestNarrative: r.requestNarrative || '',
+    mapa: (r.lat != null && r.lon != null) ? 'https://maps.google.com/?q=' + r.lat + ',' + r.lon : (/^https:\/\//i.test(r.locationLink || '') ? r.locationLink : ''),
+    anexados: r.anexados || [], material: m19MatTexto_(r),
+    visitas: r.visitas.map(function (vi, k) { return { n: vi.n, tipo: M19.TIPOS[vi.tipo] || vi.tipo || '', data: m19Data_(vi.date), registradaEm: dh(vi.recebidoEm),
+      anexadoDe: vi.anexadoDe || '', technician: vi.technician || '', inspectorRole: vi.inspectorRole || '', inspectorRegistration: vi.inspectorRegistration || '',
+      findings: vi.findings || '', technicalOpinion: vi.technicalOpinion || '', deliveryStatus: vi.deliveryStatus || '',
+      materials: (vi.materials || []).map(function (m) { return { item: m.item, qty: m.qty, unit: m.unit || '', detail: m.detail || '' }; }),
+      semFotos: !!vi.semFotos, motivoSemFotos: vi.motivoSemFotos || '', nFotos: (vi.fotos || []).length || (vi.fotosDados || []).length,
+      assinatura: vi.assinatura ? vi.assinatura.nome : '', assinaturaRecusa: !!vi.assinaturaRecusa,
+      mapa: (vi.lat != null && vi.lon != null) ? 'https://maps.google.com/?q=' + vi.lat + ',' + vi.lon : '', fotos: mini[k] }; }) };
+}
+
 /* ---------- Revisão: ao mudar a "Situação" na planilha, o Auto é regerado ---------- */
 function aoEditarControle(e) {
   const sh = e.range.getSheet();
@@ -798,6 +837,10 @@ function m19Rota_(req) {
   if (req.acao === 'consultar') {
     if (!valida_(req.chave)) throw Error('Link de envio inválido ou desativado.');
     return { ok: true, dados: m19Consultar_(req.protocolo) };
+  }
+  if (req.acao === 'detalhe') {
+    if (!valida_(req.chave)) throw Error('Link de envio inválido ou desativado.');
+    return { ok: true, dados: m19Detalhe_(req.protocolo) };
   }
   return { ok: true, protocolo: enviarVistoria(req.chave, req.dados) };
 }
