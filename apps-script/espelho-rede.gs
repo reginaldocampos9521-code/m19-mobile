@@ -38,7 +38,7 @@ function m19EspelhoRede() {
       const v = linhas[i], g = function (c) { return v[M19COL[c] - 1]; };
       const prot = String(v[0] || '').trim().toUpperCase();
       const sit = g('Situação');
-      if (!prot || sit === 'Excluir (teste)' || !g('Registro (JSON)')) continue;
+      if (!prot || sit === 'Excluir (teste)' || sit === 'Duplicado' || !g('Registro (JSON)')) continue;
       let arq, r;
       try { arq = DriveApp.getFileById(m19Id_(g('Registro (JSON)'))); r = m19Normaliza_(JSON.parse(arq.getBlob().getDataAsString())); }
       catch (e) { console.error(prot, e); continue; }
