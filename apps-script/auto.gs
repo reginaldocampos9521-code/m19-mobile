@@ -9,7 +9,7 @@ const M19 = {
   CABEC: ['Protocolo', 'Recebido em', 'Data da vistoria', 'Vistoriador', 'Tipo', 'Endereço', 'Bairro/localidade',
     'Solicitante', 'Situação', 'Observações da revisão', 'Revisor', 'Data da revisão',
     'Auto (Doc)', 'Auto (PDF)', 'Fotos', 'Registro (JSON)', 'ID interno', 'Material', 'Situação da entrega', 'Visitas',
-    'Protocolo principal'],
+    'Protocolo principal', 'Assinado'],
   ENTREGAS: ['Protocolo', 'Visita', 'Data', 'Responsável', 'Item', 'Quantidade', 'Unidade', 'Detalhe', 'Situação da entrega', 'Bairro/localidade', 'Evento'],
   EXCLUIDOS: ['Protocolo', 'Excluído em', 'Excluído por', 'Endereço', 'Solicitante', 'Recebido em', 'Visitas', 'Material'],
   TIPOS: { primeiro: 'Primeiro atendimento', complemento: 'Complemento de atendimento', vistoria: 'Vistoria técnica' },

@@ -1,6 +1,7 @@
 # M19 - Copia das vistorias do Google Drive para a pasta da rede da Defesa Civil
 # Origem : pasta M19_VISTORIAS_REDE no "Meu Drive" (Google Drive para computador, conta da Defesa Civil)
 # Destino: \\srv-dfs-01\SESMob\DefesaCivil\M19_VISTORIAS
+# Grava em M19_VISTORIAS_REDE\_assinados_rede.json a lista dos assinados (o M19 marca a coluna "Assinado").
 # Roda a cada 15 minutos pela tarefa agendada "M19 - Copia vistorias para a rede".
 # Copia so arquivos novos ou mais recentes.
 # AUTOS ASSINADOS: quando houver em 06_Laudos_Assinados um PDF cujo nome tenha o protocolo
@@ -30,9 +31,19 @@ $pastaAss = Join-Path $destino '06_Laudos_Assinados'
 if (Test-Path -LiteralPath $pastaAss) {
   Get-ChildItem -LiteralPath $pastaAss -Recurse -File -Filter *.pdf -ErrorAction SilentlyContinue | ForEach-Object {
     $m = [regex]::Match($_.Name, 'M19[-_ ]?(\d{4})[-_ ]?(\d{1,4})', 'IgnoreCase')
-    if ($m.Success -and $_.Length -gt 1024) { $assinados[('M19-' + $m.Groups[1].Value + '-' + $m.Groups[2].Value.PadLeft(4, '0'))] = $_.Name }
+    if ($m.Success -and $_.Length -gt 1024) { $assinados[('M19-' + $m.Groups[1].Value + '-' + $m.Groups[2].Value.PadLeft(4, '0'))] = $_ }
   }
 }
+
+# 1b) Informa ao M19 (coluna "Assinado" da planilha) por meio do Google Drive
+$lista = [ordered]@{}
+foreach ($k in ($assinados.Keys | Sort-Object)) {
+  $lista[$k] = [ordered]@{ arquivo = $assinados[$k].Name; data = $assinados[$k].LastWriteTime.ToString('dd/MM/yyyy HH:mm') }
+}
+$json = if ($lista.Count) { $lista | ConvertTo-Json -Depth 3 } else { '{}' }
+$jsonPath = Join-Path $origem '_assinados_rede.json'
+$atual = if (Test-Path -LiteralPath $jsonPath) { [IO.File]::ReadAllText($jsonPath) } else { '' }
+if ($atual -ne $json) { [IO.File]::WriteAllText($jsonPath, $json, (New-Object Text.UTF8Encoding $false)) }
 
 # 2) Apaga da rede o PDF e o Word sem assinatura desses protocolos
 foreach ($prot in $assinados.Keys) {
@@ -40,7 +51,7 @@ foreach ($prot in $assinados.Keys) {
     $p = Join-Path $destino $sub
     if (-not (Test-Path -LiteralPath $p)) { continue }
     Get-ChildItem -LiteralPath $p -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name.StartsWith($prot) } | ForEach-Object {
-      try { Remove-Item -LiteralPath $_.FullName -Force; Registra ('Assinado (' + $assinados[$prot] + '): removido ' + $sub + '\' + $_.Name) }
+      try { Remove-Item -LiteralPath $_.FullName -Force; Registra ('Assinado (' + $assinados[$prot].Name + '): removido ' + $sub + '\' + $_.Name) }
       catch { Registra ('ERRO ao remover ' + $_.FullName + ': ' + $_.Exception.Message) }
     }
   }

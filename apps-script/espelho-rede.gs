@@ -28,6 +28,7 @@ function m19EspelhoRede() {
   const inicio = Date.now();
   try {
     const cfg = m19Cfg_(), raiz = m19RedeRaiz_();
+    try { m19MarcaAssinados_(cfg, raiz); } catch (e) { console.error('Assinados', e); }
     const props = PropertiesService.getScriptProperties();
     const vers = JSON.parse(props.getProperty(M19REDE.PROP) || '{}');
     const n = cfg.sh.getLastRow(); if (n < 2) return;
@@ -150,4 +151,32 @@ function m19RedePlanilha_(raiz, cfg) {
   const pasta = m19RedeSub_(raiz, '01_Sistema'), nome = 'M19_Controle_de_Vistorias.xlsx';
   const it = pasta.getFilesByName(nome); while (it.hasNext()) it.next().setTrashed(true);
   pasta.createFile(resp.getBlob().setName(nome));
+}
+
+/* ---------- Coluna "Assinado" ----------
+ * A cópia do PC (m19_copia_rede.ps1) grava em M19_VISTORIAS_REDE/_assinados_rede.json os protocolos que têm
+ * Auto assinado na pasta 06_Laudos_Assinados do servidor. Aqui a coluna "Assinado" da planilha é marcada.
+ */
+function marcarAssinadosM19() { const cfg = m19Cfg_(); Logger.log(m19MarcaAssinados_(cfg, m19RedeRaiz_()) + ' protocolo(s) marcado(s)'); }
+function m19MarcaAssinados_(cfg, raiz) {
+  const sh = cfg.sh, col = M19COL['Assinado'];
+  if (sh.getRange(1, col).getValue() !== 'Assinado') {
+    sh.getRange(1, col).setValue('Assinado').setFontWeight('bold').setBackground(M19.AZUL).setFontColor('#ffffff')
+      .setNote('Marcado automaticamente quando o Auto assinado é salvo em M19_VISTORIAS\\06_Laudos_Assinados no servidor.');
+  }
+  const it = raiz.getFilesByName('_assinados_rede.json'); if (!it.hasNext()) return 0;
+  let lista = {};
+  try { lista = JSON.parse(it.next().getBlob().getDataAsString().replace(/^\uFEFF/, '')) || {}; } catch (e) { console.error('Ler _assinados_rede.json', e); return 0; }
+  const n = sh.getLastRow(); if (n < 2) return 0;
+  const prots = sh.getRange(2, 1, n - 1, 1).getValues(), atuais = sh.getRange(2, col, n - 1, 1).getValues();
+  let marcados = 0;
+  prots.forEach(function (x, i) {
+    const p = String(x[0] || '').trim().toUpperCase(), info = lista[p];
+    if (!info) return;
+    const txt = 'Sim – ' + (info.data || '') + (info.arquivo ? ' – ' + info.arquivo : '');
+    if (String(atuais[i][0] || '').indexOf('Sim') === 0) return;
+    sh.getRange(i + 2, col).setValue(txt).setBackground('#e6f4ea').setFontColor('#14652f');
+    marcados++;
+  });
+  return marcados;
 }
