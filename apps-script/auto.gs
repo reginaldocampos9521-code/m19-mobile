@@ -13,6 +13,7 @@ const M19 = {
   ENTREGAS: ['Protocolo', 'Visita', 'Data', 'Responsável', 'Item', 'Quantidade', 'Unidade', 'Detalhe', 'Situação da entrega', 'Bairro/localidade', 'Evento'],
   EXCLUIDOS: ['Protocolo', 'Excluído em', 'Excluído por', 'Endereço', 'Solicitante', 'Recebido em', 'Visitas', 'Material'],
   TIPOS: { primeiro: 'Primeiro atendimento', complemento: 'Complemento de atendimento', vistoria: 'Vistoria técnica' },
+  LOCAL: ['Endereço', 'Bairro/localidade', 'Solicitante'],
   FECHADOS: ['Aprovado', 'Arquivado', 'Cancelado', 'Duplicado', 'Excluir (teste)'],
   LOGOS: 'https://reginaldocampos9521-code.github.io/m19-mobile/',
   AZUL: '#1f2f6b', CINZA: '#eef2f7', BORDA: '#b9c4d2', W: 493
@@ -306,6 +307,13 @@ function aoEditarControle(e) {
   const c1 = e.range.getColumn(), c2 = e.range.getLastColumn();
   const naSituacao = c1 <= M19COL['Situação'] && c2 >= M19COL['Situação'];
   const noPrincipal = c1 <= M19COL['Protocolo principal'] && c2 >= M19COL['Protocolo principal'];
+  const noLocal = M19.LOCAL.some(function (c) { return c1 <= M19COL[c] && c2 >= M19COL[c]; });
+  if (noLocal && !naSituacao) {
+    for (let row = Math.max(2, e.range.getRow()); row <= e.range.getLastRow(); row++) {
+      try { sincronizarLinha_(sh, row); }
+      catch (err) { sh.getRange(row, M19COL['Endereço']).setNote('Falha ao atualizar o Auto: ' + err.message); }
+    }
+  }
   if (!naSituacao && !noPrincipal) return;
   // De baixo para cima: uma exclusão apaga a linha e desloca as de baixo
   for (let row = e.range.getLastRow(); row >= Math.max(2, e.range.getRow()); row--) {
@@ -352,7 +360,7 @@ function m19RevDaLinha_(cfg, v, situacao) {
   return rev;
 }
 
-function atualizarAuto_(sh, row) {
+function atualizarAuto_(sh, row, semAviso) {
   const cfg = m19Cfg_();
   const v = sh.getRange(row, 1, 1, M19.CABEC.length).getValues()[0];
   const g = function (c) { return v[M19COL[c] - 1]; };
@@ -366,6 +374,7 @@ function atualizarAuto_(sh, row) {
   sh.getRange(row, M19COL['Auto (PDF)']).setValue(pdf.getUrl());
   r.reviewStatus = rev.situacao; r.review = rev; r.updatedAt = new Date().toISOString();
   jsonArq.setContent(JSON.stringify(r));
+  if (semAviso) return pdf;
   try {
     MailApp.sendEmail(EMAIL_AVISO, 'Auto ' + r.protocolo + ' – ' + rev.situacao + ' – ' + (r.district || r.address),
       'O Auto de Vistoria ' + r.protocolo + ' foi revisado.\nSituação: ' + rev.situacao + (rev.obs ? '\nObservações: ' + rev.obs : '') +
@@ -373,6 +382,60 @@ function atualizarAuto_(sh, row) {
       { name: 'M19 Mobile – Defesa Civil SCS', attachments: [pdf.getBlob()] });
   } catch (e) { console.error(e); }
 }
+
+/* ---------- Correção de endereço, bairro ou solicitante pela planilha ----------
+ * Ao corrigir "Endereço", "Bairro/localidade" ou "Solicitante" na aba "Controle", o registro do atendimento
+ * (JSON), a ficha consultada no formulário, a aba "Entregas", o nome do Auto e o PDF passam a usar o valor novo.
+ * Sem e-mail de aviso. O valor antigo fica anotado na célula.
+ * Para uma linha corrigida antes desta versão: sincronizarProtocoloM19('M19-2026-0027') no editor do Apps Script.
+ */
+function sincronizarLinha_(sh, row) {
+  const v = sh.getRange(row, 1, 1, M19.CABEC.length).getValues()[0];
+  const g = function (c) { return v[M19COL[c] - 1]; };
+  if (!v[0] || !g('Registro (JSON)')) return '';
+  const prot = m19Prot_(v[0]);
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const jsonArq = DriveApp.getFileById(m19Id_(g('Registro (JSON)')));
+    const r = m19Normaliza_(JSON.parse(jsonArq.getBlob().getDataAsString()));
+    const novo = { address: String(g('Endereço') || '').trim(), district: String(g('Bairro/localidade') || '').trim(),
+      requester: String(g('Solicitante') || '').trim() };
+    const nomes = { address: 'Endereço', district: 'Bairro/localidade', requester: 'Solicitante' };
+    const mudou = Object.keys(novo).filter(function (k) { return novo[k] !== String(r[k] || '').trim(); });
+    if (!mudou.length) return prot + ': nada a atualizar';
+    const quando = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm');
+    r.correcoes = r.correcoes || [];
+    mudou.forEach(function (k) {
+      r.correcoes.push({ campo: k, de: r[k] || '', para: novo[k], em: new Date().toISOString() });
+      const cel = sh.getRange(row, M19COL[nomes[k]]);
+      cel.setNote(((cel.getNote() || '') + '\n' + 'Corrigido em ' + quando + '. Antes: ' + (r[k] || '(vazio)')).trim());
+      r[k] = novo[k];
+    });
+    r.updatedAt = new Date().toISOString();
+    jsonArq.setContent(JSON.stringify(r));
+    // Aba Entregas: bairro do protocolo
+    const en = sh.getParent().getSheetByName('Entregas');
+    if (en && en.getLastRow() > 1 && mudou.indexOf('district') >= 0) {
+      const pe = en.getRange(2, 1, en.getLastRow() - 1, 1).getValues();
+      const cb = M19.ENTREGAS.indexOf('Bairro/localidade') + 1;
+      pe.forEach(function (x, i) { if (String(x[0]).trim().toUpperCase() === prot) en.getRange(i + 2, cb).setValue(r.district); });
+    }
+  } finally { lock.releaseLock(); }
+  // Auto (Doc) com o nome novo e PDF regerado, sem e-mail
+  if (g('Auto (Doc)')) {
+    const arq = DriveApp.getFileById(m19Id_(g('Auto (Doc)')));
+    arq.setName('Auto de Vistoria ' + prot + ' – ' + String(g('Endereço')).trim());
+    atualizarAuto_(sh, row, true);
+  }
+  return prot + ': atualizado';
+}
+function sincronizarProtocoloM19(protocolo) {
+  const cfg = m19Cfg_(), prot = m19Prot_(protocolo);
+  const row = m19Linha_(cfg.sh, prot); if (!row) throw Error('Protocolo ' + prot + ' não encontrado.');
+  Logger.log(sincronizarLinha_(cfg.sh, row));
+}
+/* Vendaval de 06/12/2026: endereço do 0027 corrigido na planilha em 07/12 */
+function corrigirEndereco0027() { sincronizarProtocoloM19('M19-2026-0027'); }
 
 /* ---------- Registros duplicados e de teste ----------
  * Na planilha "Controle":
