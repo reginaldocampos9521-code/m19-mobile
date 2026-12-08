@@ -236,3 +236,22 @@ function entrega0028() {
   Logger.log(f06Ajustar_(cfg, 'M19-2026-0028', { mat: [f06Lona_(1), f06Telha_(6, '5 mm', ''), f06Cumeeira_(3)],
     obsMat: 'Telhas e cumeeiras entregues após a vistoria (6 telhas e 3 cumeeiras).' }));
 }
+
+/* 0033: viatura voltou em 08/12 e foram entregues 30 telhas de fibrocimento de 4 mm (informado pelo Coordenador em 08/12) */
+function entrega0033() {
+  const cfg = m19Cfg_(), sh = cfg.sh, row = m19Linha_(sh, 'M19-2026-0033');
+  const lin = sh.getRange(row, 1, 1, M19.CABEC.length).getValues()[0];
+  const jsonArq = DriveApp.getFileById(m19Id_(lin[M19COL['Registro (JSON)'] - 1]));
+  const r = m19Normaliza_(JSON.parse(jsonArq.getBlob().getDataAsString()));
+  const v = r.visitas[0], agora = new Date().toISOString();
+  r.correcoes = r.correcoes || [];
+  r.correcoes.push({ campo: 'constatação', de: v.findings + ' / ' + v.technicalOpinion, para: 'retorno em 08/12 com entrega de 30 telhas de 4 mm', em: agora, origem: 'Informado pelo Coordenador em 08/12/2026' });
+  v.findings = 'Na vistoria de 07/12/2026 não foram constatados danos nas telhas. Em 08/12/2026 a equipe retornou ao local com viatura e constatou necessidade de reposição de telhas da cobertura.';
+  v.technicalOpinion = 'Entregues em 08/12/2026 30 telhas de fibrocimento de 4 mm para recomposição da cobertura.';
+  jsonArq.setContent(JSON.stringify(r));
+  Logger.log(f06Ajustar_(cfg, 'M19-2026-0033', { mat: [f06Telha_(30, '4 mm', '')],
+    obsMat: 'Telhas entregues em 08/12/2026, no retorno da viatura (30 telhas de 4 mm).' }));
+  sh.getRange(row, M19COL['Situação da entrega']).setValue('Entregue no ato');
+  atualizarAuto_(sh, row, true);
+  Logger.log('Material: ' + sh.getRange(row, M19COL['Material']).getValue() + ' | Situação: ' + sh.getRange(row, M19COL['Situação']).getValue());
+}
