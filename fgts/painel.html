@@ -58,7 +58,7 @@ h2{margin:0 0 8px;color:#1f2f6b;font-size:18px}h3{margin:14px 0 6px;color:#1f2f6
 <section class="cx" id="det"><p>Selecione um pedido à esquerda.</p></section>
 </main>
 <script>
-const URL_ENVIO='COLE_AQUI_A_URL_DO_APPS_SCRIPT_FGTS';
+const URL_ENVIO='https://script.google.com/macros/s/AKfycbwaj9bWT2TlQpeov5qdJFbXbJRBicQm0B1lsfhn9tMxjLp2jF9wp4yOQ_ivUjIm1wGA/exec';
 const q=new URLSearchParams(location.search),CHAVE=q.get('chave')||'';
 let OP={nome:'',cargo:'',mat:''};
 (()=>{const p=q.get('op');if(p)try{let b=p.replace(/-/g,'+').replace(/_/g,'/');b+='='.repeat((4-b.length%4)%4);const j=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0))));OP={nome:j.n||'',cargo:j.c||'',mat:j.m||''}}catch(e){}
