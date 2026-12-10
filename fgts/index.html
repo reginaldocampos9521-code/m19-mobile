@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1f2f6b">
+<title>Declaração para Saque do FGTS • Defesa Civil de Santa Cruz do Sul</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f6;color:#17283b;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#1f2f6b;color:#fff;border-bottom:5px solid #e8620f;padding:12px 14px;display:flex;align-items:center;gap:10px}
+header img{height:60px;width:auto;flex:none}
+header .id{flex:1;text-align:center}
+header small{display:block;font-size:11px;letter-spacing:.02em}
+h1{margin:2px 0 0;font-size:21px;line-height:1.2}
+main{max-width:700px;margin:auto;padding:14px}
+.abas{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.abas button{background:#fff;color:#1f2f6b;border:1px solid #1f2f6b;margin:0}
+.abas button.on{background:#1f2f6b;color:#fff}
+form,.caixa{background:#fff;padding:16px;border-radius:10px}
+label{display:block;font-weight:600;margin:12px 0}
+input,textarea,select,button{display:block;width:100%;font:inherit;padding:10px;border:1px solid #aab9c8;border-radius:6px;margin-top:4px;background:#fff;color:inherit}
+textarea{min-height:90px}
+button{background:#1f2f6b;color:#fff;font-weight:700;border:0;min-height:46px;cursor:pointer}
+button:disabled{opacity:.6}
+.sec{background:#fff;color:#1f2f6b;border:1px solid #1f2f6b}
+fieldset{border:1px solid #aab9c8;border-radius:8px;margin:14px 0;padding:10px 12px}
+legend{font-weight:700;padding:0 4px;color:#1f2f6b}
+.nota{font-size:13px;color:#4a5b70;margin:6px 0 0}
+.aviso{background:#fff4e5;border-left:4px solid #e8620f;padding:10px 12px;border-radius:6px;font-size:14px;margin:0 0 12px}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:10px}.duas label{margin:8px 0}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:8px 0}.chk input{width:auto;margin:3px 0 0;flex:none}
+.op{display:grid;gap:6px}
+.botoes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px}
+.botoes button{font-size:14px;min-height:54px;padding:6px}
+.arq{display:flex;gap:8px;align-items:center;border:1px solid #d5dde6;border-radius:8px;padding:6px;margin:6px 0;background:#f8fafc;font-size:14px}
+.arq .mini{width:54px;height:54px;flex:none;border-radius:6px;background:#dde3ea center/cover;display:flex;align-items:center;justify-content:center;font-size:22px}
+.arq .info{flex:1;min-width:0}.arq .info b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arq .barra{height:6px;background:#dde3ea;border-radius:3px;margin-top:4px;overflow:hidden}.arq .barra i{display:block;height:100%;width:0;background:#14652f}
+.arq button{width:auto;min-height:34px;padding:4px 10px;background:#fff;color:#a4161a;border:1px solid #a4161a;margin:0;font-size:13px}
+.decl{background:#f6f7fb;border:1px solid #c9d1e6;border-radius:8px;padding:10px 12px;font-size:14px}
+.decl h3{margin:0 0 6px;font-size:15px;color:#1f2f6b;text-align:center}
+.decl ol{margin:6px 0;padding-left:22px}.decl li{margin:4px 0;text-align:justify}
+.ass{position:relative;height:190px;margin-top:6px;border:2px dashed #8a99ab;border-radius:8px;background:#fff;touch-action:none}
+.ass canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.ass span{position:absolute;left:12px;right:12px;bottom:34px;border-top:1px solid #aab9c8;pointer-events:none}
+.ass small{position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#8a99ab;font-size:13px;pointer-events:none}
+.ass.ok small{display:none}
+#estado,#cEstado{padding:12px 0;font-weight:700;overflow-wrap:anywhere}
+.ok{color:#14652f}.erro{color:#a4161a}
+.res{border:1px solid #c9d1e6;border-radius:8px;padding:12px;margin-top:10px}
+.sit{display:inline-block;padding:3px 10px;border-radius:12px;font-weight:700;font-size:14px}
+.oculto{display:none!important}
+.hp{position:absolute;left:-5000px}
+</style>
+</head>
+<body>
+<header>
+<img src="../Brasao_Santa_Cruz_do_Sul.png" alt="Brasão de Santa Cruz do Sul">
+<div class="id"><small>PREFEITURA DE SANTA CRUZ DO SUL • SEST • DEFESA CIVIL</small><h1>Declaração para Saque do FGTS</h1></div>
+<img src="../Logo_Defesa_Civil_Santa_Cruz_do_Sul.png" alt="Defesa Civil de Santa Cruz do Sul">
+</header>
+<main>
+<div class="abas"><button type="button" id="abaPed" class="on">Fazer pedido</button><button type="button" id="abaCons">Consultar pedido</button></div>
+
+<form id="form" novalidate>
+<div class="aviso">Use este formulário <b>somente se você não tem comprovante de residência</b> em seu nome para pedir o saque do FGTS por calamidade (<span class="evento">evento climático de 21/09/2026</span>). A Defesa Civil analisa o pedido e, se aprovado, emite a declaração para você anexar no <b>App FGTS</b>. Prazo do saque na Caixa: <b class="prazo">14/01/2027</b>.</div>
+
+<fieldset><legend>1. Seus dados</legend>
+<label>Nome completo<input name="nome" required autocomplete="name"></label>
+<div class="duas"><label>CPF<input name="cpf" required inputmode="numeric" placeholder="000.000.000-00" maxlength="14"></label>
+<label>Telefone/WhatsApp<input name="telefone" required inputmode="tel" autocomplete="tel"></label></div>
+<label>E-mail (para receber a declaração)<input name="email" type="email" autocomplete="email"></label>
+</fieldset>
+
+<fieldset><legend>2. Imóvel atingido</legend>
+<div class="duas"><label>CEP<input name="cep" required inputmode="numeric" maxlength="9" placeholder="96800-000"></label>
+<label>Número<input name="numero" required></label></div>
+<label>Rua / logradouro<input name="logradouro" required></label>
+<label>Complemento<input name="complemento" placeholder="Casa 2, apto 101, fundos…"></label>
+<label>Bairro ou localidade<input name="bairro" required></label>
+<div class="duas"><label>Você é<select name="vinculo" required><option value="">Selecione</option><option>Proprietário(a)</option><option>Inquilino(a)</option><option>Mora em imóvel cedido</option><option>Familiar do responsável</option><option>Outro</option></select></label>
+<label>Mora lá desde<input name="resideDesde" placeholder="Ex.: 2019"></label></div>
+</fieldset>
+
+<fieldset><legend>3. Atendimento da Defesa Civil</legend>
+<div class="op">
+<label class="chk"><input type="radio" name="atendido" value="sim"> Sim, a Defesa Civil esteve no imóvel ou me atendeu</label>
+<label class="chk"><input type="radio" name="atendido" value="nao"> Não fui atendido(a)</label>
+<label class="chk"><input type="radio" name="atendido" value="nao sei" checked> Não sei</label>
+</div>
+<label id="boxM19" class="oculto">Número do protocolo do atendimento, se tiver<input name="protM19" placeholder="M19-2026-0000"></label>
+<p class="nota">Quem não está na relação de endereços atingidos precisa comprovar os prejuízos com fotos, vídeos e documentos.</p>
+</fieldset>
+
+<fieldset><legend>4. O que aconteceu</legend>
+<div id="danos" class="op"></div>
+<label>Conte o que aconteceu no imóvel<textarea name="relato" placeholder="Ex.: a água entrou na casa e chegou a 80 cm; perdemos geladeira, sofá e camas…"></textarea></label>
+</fieldset>
+
+<fieldset><legend>5. Fotos, vídeos e documentos</legend>
+<p class="nota" style="margin-top:0"><b>Fotos e vídeos do local atingido:</b> tire agora ou escolha os que já estão salvos no celular.</p>
+<div class="botoes">
+<button type="button" class="sec" data-abre="camFoto">📷 Tirar foto</button>
+<button type="button" class="sec" data-abre="camVideo">🎥 Gravar vídeo</button>
+<button type="button" class="sec" data-abre="galeria">🖼️ Da galeria</button>
+</div>
+<p class="nota" style="margin-top:12px"><b>Documentos</b> (comprovante em nome de outra pessoa, nota fiscal, certidão de casamento, contrato de aluguel etc.): foto ou PDF.</p>
+<div class="botoes" style="grid-template-columns:1fr"><button type="button" class="sec" data-abre="docs">📄 Anexar documento</button></div>
+<input type="file" id="camFoto" accept="image/*" capture="environment" class="oculto" data-cat="local">
+<input type="file" id="camVideo" accept="video/*" capture="environment" class="oculto" data-cat="local">
+<input type="file" id="galeria" accept="image/*,video/*" multiple class="oculto" data-cat="local">
+<input type="file" id="docs" accept="image/*,application/pdf" multiple class="oculto" data-cat="documento">
+<div id="lista"></div>
+<p class="nota">Vídeos de até 200 MB cada. Use Wi-Fi se puder: vídeos gastam bastante internet.</p>
+</fieldset>
+
+<fieldset><legend>6. Declaração e assinatura</legend>
+<div class="decl"><h3>DECLARAÇÃO DE VERACIDADE E RESPONSABILIDADE</h3>
+<p style="margin:4px 0">Eu, <b id="declNome">[seu nome]</b>, CPF <b id="declCpf">[seu CPF]</b>, DECLARO, sob as penas da lei, que:</p>
+<ol id="declTxt"></ol></div>
+<label class="chk" style="margin-top:12px"><input type="checkbox" name="declaro" value="sim"> <span>Li a declaração acima, concordo com cada item e <b>assumo a responsabilidade</b> pelas informações e pelos arquivos que enviei.</span></label>
+<p style="font-weight:600;margin:14px 0 0">Assine com o dedo no quadro</p>
+<div class="ass" id="assBox"><canvas id="assCanvas"></canvas><span></span><small>Assine aqui</small></div>
+<button type="button" class="sec" id="assLimpar" style="min-height:38px">Limpar assinatura</button>
+</fieldset>
+
+<input class="hp" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+<div id="estado" role="status"></div>
+<button type="submit" id="botao">Assinar e enviar pedido</button>
+</form>
+
+<div id="cons" class="caixa oculto">
+<label>Protocolo do pedido<input id="cProt" placeholder="FGTS-2026-0000"></label>
+<label>CPF<input id="cCpf" inputmode="numeric" maxlength="14"></label>
+<button type="button" id="cBusca">Consultar</button>
+<div id="cEstado" role="status"></div>
+<div id="cRes" class="res oculto"></div>
+<div id="cComp" class="oculto">
+ <fieldset><legend>Enviar complemento</legend>
+ <label>Explicação<textarea id="compTxt"></textarea></label>
+ <div class="botoes"><button type="button" class="sec" data-abre="cFoto">📷 Foto</button><button type="button" class="sec" data-abre="cVideo">🎥 Vídeo</button><button type="button" class="sec" data-abre="cGal">🖼️ Galeria/PDF</button></div>
+ <input type="file" id="cFoto" accept="image/*" capture="environment" class="oculto" data-cat="complemento" data-lista="cLista">
+ <input type="file" id="cVideo" accept="video/*" capture="environment" class="oculto" data-cat="complemento" data-lista="cLista">
+ <input type="file" id="cGal" accept="image/*,video/*,application/pdf" multiple class="oculto" data-cat="complemento" data-lista="cLista">
+ <div id="cLista"></div>
+ <button type="button" id="cEnviar">Enviar complemento</button>
+ </fieldset>
+</div>
+</div>
+<p class="nota" style="text-align:center;margin:16px 0">Dúvidas: Defesa Civil de Santa Cruz do Sul • Rua Galvão Costa, 755 – Parque da Oktoberfest</p>
+</main>
+<script>
+const URL_ENVIO='COLE_AQUI_A_URL_DO_APPS_SCRIPT_FGTS';
+const PARTE=4*1024*1024;
+const $=id=>document.getElementById(id), form=$('form'), estado=$('estado'), botao=$('botao');
+let envio=crypto.randomUUID();
+const listas={lista:[],cLista:[]};
+const DANOS=['Água entrou na residência','Perda de móveis ou eletrodomésticos','Destelhamento ou dano no telhado','Dano estrutural (paredes, piso, muro)','Ficou desalojado(a) ou desabrigado(a)','Acesso ao imóvel bloqueado','Outro'];
+let DECL=['resido no imóvel indicado neste requerimento, em Santa Cruz do Sul/RS, e ali residia na data do evento;','o imóvel foi efetivamente atingido pelo evento climático de 21 de setembro de 2026, e os danos e prejuízos que relatei são verdadeiros;','as fotos, os vídeos e os documentos que anexei são autênticos, mostram o meu imóvel e os danos causados por esse evento, e não foram montados nem alterados;','assumo inteira responsabilidade civil, administrativa e penal pelas informações prestadas e pelos arquivos apresentados, ciente de que declaração falsa constitui crime de falsidade ideológica (art. 299 do Código Penal) e de que o saque obtido com base em informação falsa pode configurar estelionato (art. 171, § 3º, do Código Penal), além da obrigação de devolver os valores;','estou ciente de que as informações poderão ser verificadas pela Defesa Civil, pela Caixa Econômica Federal e pelos órgãos de controle, inclusive por vistoria no local, e de que a declaração municipal poderá ser anulada se for constatada falsidade;','autorizo o uso dos meus dados pela Defesa Civil de Santa Cruz do Sul exclusivamente para a análise deste pedido e para a comunicação à Caixa Econômica Federal (Lei nº 13.709/2018 – LGPD).'];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function msg(el,t,c){el.textContent=t;el.className=c||''}
+async function chamar(corpo){
+ if(/COLE_AQUI/.test(URL_ENVIO))throw Error('Formulário ainda não ligado ao sistema da Defesa Civil.');
+ const r=await fetch(URL_ENVIO,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(corpo)});
+ const j=await r.json();if(!j.ok)throw Error(j.erro||'Falha na comunicação.');return j}
+function desenharDecl(){$('declTxt').innerHTML=DECL.map(t=>'<li>'+esc(t)+'</li>').join('')}
+$('danos').innerHTML=DANOS.map(d=>'<label class="chk"><input type="checkbox" name="danos" value="'+esc(d)+'"> '+esc(d)+'</label>').join('');
+desenharDecl();
+chamar({acao:'textos'}).then(j=>{if(j.declaracao&&j.declaracao.length){DECL=j.declaracao;desenharDecl()}document.querySelectorAll('.prazo').forEach(e=>e.textContent=j.prazo);document.querySelectorAll('.evento').forEach(e=>e.textContent=j.evento)}).catch(()=>{});
+
+/* abas */
+$('abaPed').onclick=()=>{$('abaPed').classList.add('on');$('abaCons').classList.remove('on');form.classList.remove('oculto');$('cons').classList.add('oculto')};
+$('abaCons').onclick=()=>{$('abaCons').classList.add('on');$('abaPed').classList.remove('on');form.classList.add('oculto');$('cons').classList.remove('oculto')};
+
+/* máscaras e CEP */
+const mCpf=v=>v.replace(/\D/g,'').slice(0,11).replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');
+[form.elements.cpf,$('cCpf')].forEach(i=>i.addEventListener('input',()=>{i.value=mCpf(i.value)}));
+form.elements.nome.addEventListener('input',()=>{$('declNome').textContent=form.elements.nome.value.trim()||'[seu nome]'});
+form.elements.cpf.addEventListener('input',()=>{$('declCpf').textContent=form.elements.cpf.value||'[seu CPF]'});
+form.elements.cep.addEventListener('input',async()=>{const e=form.elements.cep;const d=e.value.replace(/\D/g,'').slice(0,8);e.value=d.replace(/(\d{5})(\d)/,'$1-$2');
+ if(d.length!==8)return;try{const j=await (await fetch('https://viacep.com.br/ws/'+d+'/json/')).json();if(j.erro)return;
+ if(j.logradouro&&!form.elements.logradouro.value)form.elements.logradouro.value=j.logradouro;if(j.bairro&&!form.elements.bairro.value)form.elements.bairro.value=j.bairro;
+ if(j.localidade&&j.localidade!=='Santa Cruz do Sul')msg(estado,'Atenção: este CEP é de '+j.localidade+'. O pedido vale só para imóveis em Santa Cruz do Sul.','erro')}catch(x){}});
+form.querySelectorAll('[name=atendido]').forEach(r=>r.onchange=()=>$('boxM19').classList.toggle('oculto',form.elements.atendido.value!=='sim'));
+
+/* arquivos */
+document.querySelectorAll('[data-abre]').forEach(b=>b.onclick=()=>$(b.dataset.abre).click());
+document.querySelectorAll('input[type=file]').forEach(inp=>inp.onchange=async()=>{
+ const alvo=inp.dataset.lista||'lista';
+ for(const f of [...inp.files]){
+  const video=/^video\//.test(f.type)||/\.(mp4|mov|3gp|webm|mkv|avi)$/i.test(f.name);
+  const max=video?200:20;
+  if(f.size>max*1048576){alert('"'+f.name+'" é muito grande (máximo '+max+' MB).');continue}
+  if(listas[alvo].length>=30){alert('Máximo de 30 arquivos.');break}
+  const item={file:f,cat:inp.dataset.cat,video,token:'',el:document.createElement('div')};
+  item.el.className='arq';
+  const tam=f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.ceil(f.size/1024)+' KB';
+  item.el.innerHTML='<div class="mini">'+(video?'🎥':/pdf/.test(f.type)?'📄':'')+'</div><div class="info"><b>'+esc(f.name||'arquivo')+'</b><span>'+(item.cat==='documento'?'Documento':video?'Vídeo':'Foto')+' • '+tam+'</span><div class="barra"><i></i></div></div><button type="button">Remover</button>';
+  if(/^image\//.test(f.type)){const u=URL.createObjectURL(f);item.el.querySelector('.mini').style.backgroundImage='url('+u+')'}
+  item.el.querySelector('button').onclick=()=>{listas[alvo].splice(listas[alvo].indexOf(item),1);item.el.remove()};
+  listas[alvo].push(item);$(alvo).appendChild(item.el);
+ }
+ inp.value='';
+});
+async function reduzir(f){ // fotos grandes viram JPEG de até 1920 px; se o navegador não abrir (ex.: HEIC), vai o original
+ if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size<700000)return f;
+ const url=URL.createObjectURL(f);try{const img=new Image();img.src=url;await img.decode();const k=Math.min(1,1920/Math.max(img.width,img.height));
+ const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+ const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));return b?new File([b],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):f}catch(e){return f}finally{URL.revokeObjectURL(url)}}
+const b64=blob=>new Promise((ok,er)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=er;r.readAsDataURL(blob)});
+function tipoDe(f){if(f.type)return f.type;const e=(f.name.split('.').pop()||'').toLowerCase();return{mov:'video/quicktime',mp4:'video/mp4','3gp':'video/3gpp',webm:'video/webm',heic:'image/heic',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',pdf:'application/pdf'}[e]||''}
+async function subir(item,aviso){
+ if(item.token)return;
+ const f=await reduzir(item.file),tipo=tipoDe(f),barra=item.el.querySelector('.barra i');
+ const ini=await chamar({acao:'upIni',envio,nome:f.name||'arquivo',tipo,tamanho:f.size});
+ for(let p=0;p<f.size;p+=PARTE){
+  const dados=await b64(f.slice(p,Math.min(f.size,p+PARTE)));
+  let tent=0;for(;;){try{await chamar({acao:'upParte',token:ini.token,inicio:p,b64:dados});break}catch(e){if(++tent>=3)throw e;await new Promise(r=>setTimeout(r,2000*tent))}}
+  const pct=Math.round(Math.min(f.size,p+PARTE)/f.size*100);barra.style.width=pct+'%';aviso(pct);
+ }
+ item.token=ini.token;item.el.querySelector('button').classList.add('oculto');
+}
+
+/* assinatura */
+const assC=$('assCanvas'),assBox=$('assBox');let assTem=false,assDes=false,assUlt=null;
+function assTam(){const r=assC.getBoundingClientRect();if(!r.width)return;const k=devicePixelRatio||1;assC.width=Math.round(r.width*k);assC.height=Math.round(r.height*k);const x=assC.getContext('2d');x.setTransform(k,0,0,k,0,0);x.lineWidth=2.4;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#0d1b4c';assTem=false;assBox.classList.remove('ok')}
+const assPt=e=>{const r=assC.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+assC.addEventListener('pointerdown',e=>{e.preventDefault();if(!assC.width)assTam();assC.setPointerCapture(e.pointerId);assDes=true;assUlt=assPt(e);const x=assC.getContext('2d');x.beginPath();x.arc(assUlt.x,assUlt.y,1.1,0,7);x.fillStyle='#0d1b4c';x.fill();assTem=true;assBox.classList.add('ok')});
+assC.addEventListener('pointermove',e=>{if(!assDes)return;e.preventDefault();const p=assPt(e),x=assC.getContext('2d');x.beginPath();x.moveTo(assUlt.x,assUlt.y);x.lineTo(p.x,p.y);x.stroke();assUlt=p});
+['pointerup','pointercancel','pointerleave'].forEach(t=>assC.addEventListener(t,()=>{assDes=false}));
+$('assLimpar').onclick=assTam;addEventListener('resize',()=>{if(!assTem)assTam()});requestAnimationFrame(assTam);
+function assDados(){const k=Math.min(1,900/assC.width),c=document.createElement('canvas');c.width=Math.round(assC.width*k);c.height=Math.round(assC.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(assC,0,0,c.width,c.height);return c.toDataURL('image/png')}
+
+/* envio do pedido */
+form.onsubmit=async ev=>{
+ ev.preventDefault();
+ const falta=[...form.querySelectorAll('[required]')].find(el=>!el.value.trim());
+ if(falta){msg(estado,'Preencha os campos obrigatórios.','erro');falta.focus();return}
+ if(form.elements.cpf.value.replace(/\D/g,'').length!==11){msg(estado,'Confira o CPF.','erro');form.elements.cpf.focus();return}
+ const danos=[...form.querySelectorAll('[name=danos]:checked')].map(i=>i.value);
+ if(!danos.length&&!form.elements.relato.value.trim()){msg(estado,'Marque ou descreva os danos sofridos.','erro');return}
+ if(!listas.lista.length){msg(estado,'Anexe ao menos uma foto, vídeo ou documento.','erro');return}
+ if(!form.elements.declaro.checked){msg(estado,'Leia e aceite a Declaração de Veracidade e Responsabilidade.','erro');form.elements.declaro.focus();return}
+ if(!assTem){msg(estado,'Assine o pedido com o dedo no quadro.','erro');assBox.scrollIntoView({block:'center'});return}
+ botao.disabled=true;
+ try{
+  const itens=listas.lista;
+  for(let i=0;i<itens.length;i++)await subir(itens[i],p=>msg(estado,'Enviando arquivo '+(i+1)+' de '+itens.length+'… '+p+'%'));
+  msg(estado,'Registrando o pedido…');
+  const fd=Object.fromEntries(new FormData(form));
+  const j=await chamar({acao:'pedido',dados:{...fd,danos,id:envio,declaro:'sim',assinatura:assDados(),arquivos:itens.map(x=>({token:x.token,cat:x.cat==='documento'?'documento':(x.video?'video-local':'foto-local')}))}});
+  if(j.repetido&&j.aviso){msg(estado,j.aviso,'erro');return}
+  form.reset();listas.lista.forEach(x=>x.el.remove());listas.lista=[];assTam();envio=crypto.randomUUID();$('declNome').textContent='[seu nome]';$('declCpf').textContent='[seu CPF]';
+  msg(estado,'Pedido recebido! Protocolo: '+j.protocolo+'. Anote ou tire um print. Consulte a situação na aba "Consultar pedido" com o protocolo e o CPF.','ok');
+ }catch(e){msg(estado,(e&&e.message&&e.message!=='Failed to fetch')?e.message:'Falha no envio. Verifique a internet e tente de novo, sem fechar esta página (os arquivos já enviados não precisam subir de novo).','erro')}
+ finally{botao.disabled=false;estado.scrollIntoView({block:'center'})}
+};
+
+/* consulta e complemento */
+const COR={'Recebido':'#e8f0fe;color:#1a3d8f','Em análise':'#fff4e5;color:#8a4b00','Aguardando complemento':'#fff8d6;color:#7a5d00','Deferido':'#e6f4ea;color:#14652f','Indeferido':'#fdecea;color:#a4161a','Cancelado':'#f5f5f5;color:#555'};
+let consAtual=null;
+$('cBusca').onclick=async()=>{
+ const protocolo=$('cProt').value.trim(),cpf=$('cCpf').value;$('cRes').classList.add('oculto');$('cComp').classList.add('oculto');
+ if(!protocolo||cpf.replace(/\D/g,'').length!==11){msg($('cEstado'),'Informe o protocolo e o CPF.','erro');return}
+ msg($('cEstado'),'Consultando…');
+ try{const d=(await chamar({acao:'consulta',protocolo,cpf})).dados;consAtual={protocolo:d.protocolo,cpf};msg($('cEstado'),'');
+  const expl={'Recebido':'Seu pedido foi recebido e aguarda análise.','Em análise':'A equipe da Defesa Civil está analisando seu pedido.','Aguardando complemento':'Precisamos de mais informações ou arquivos. Veja abaixo.','Deferido':'Pedido aprovado. Baixe a declaração e anexe no App FGTS como comprovante de endereço, até '+d.prazo+'.','Indeferido':'Pedido não aprovado.','Cancelado':'Pedido cancelado.'}[d.situacao]||'';
+  $('cRes').innerHTML='<p style="margin:0 0 6px"><b>'+esc(d.protocolo)+'</b> • '+esc(d.nome)+'</p><p style="margin:0 0 6px">'+esc(d.endereco)+'</p><span class="sit" style="background:'+(COR[d.situacao]||'#eee')+'">'+esc(d.situacao)+'</span><p>'+esc(expl)+'</p>'+(d.motivo?'<p><b>Observação da Defesa Civil:</b> '+esc(d.motivo)+'</p>':'')+(d.temDeclaracao?'<button type="button" id="cBaixar">Baixar declaração (PDF)</button>':'');
+  $('cRes').classList.remove('oculto');
+  if(d.temDeclaracao)$('cBaixar').onclick=baixar;
+  if(d.situacao==='Aguardando complemento')$('cComp').classList.remove('oculto');
+ }catch(e){msg($('cEstado'),e.message||'Falha na consulta.','erro')}
+};
+async function baixar(){try{msg($('cEstado'),'Baixando…');const j=await chamar({acao:'declaracao',...consAtual});const a=document.createElement('a');a.href='data:application/pdf;base64,'+j.pdf;a.download=j.nome;document.body.appendChild(a);a.click();a.remove();msg($('cEstado'),'Declaração baixada.','ok')}catch(e){msg($('cEstado'),e.message,'erro')}}
+$('cEnviar').onclick=async()=>{
+ const b=$('cEnviar');b.disabled=true;
+ try{const itens=listas.cLista;if(!itens.length&&!$('compTxt').value.trim())throw Error('Anexe arquivos ou escreva a explicação.');
+  for(let i=0;i<itens.length;i++)await subir(itens[i],p=>msg($('cEstado'),'Enviando arquivo '+(i+1)+' de '+itens.length+'… '+p+'%'));
+  await chamar({acao:'complemento',...consAtual,dados:{texto:$('compTxt').value,arquivos:itens.map(x=>({token:x.token,cat:'complemento'}))}});
+  itens.forEach(x=>x.el.remove());listas.cLista=[];$('compTxt').value='';$('cComp').classList.add('oculto');envio=crypto.randomUUID();
+  msg($('cEstado'),'Complemento enviado. O pedido voltou para análise.','ok')
+ }catch(e){msg($('cEstado'),e.message||'Falha no envio.','erro')}finally{b.disabled=false}
+};
+</script>
+</body>
+</html>

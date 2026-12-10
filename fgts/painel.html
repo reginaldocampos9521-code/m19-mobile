@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1f2f6b">
+<title>Análise de Pedidos FGTS • Defesa Civil de Santa Cruz do Sul</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f6;color:#17283b;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#1f2f6b;color:#fff;border-bottom:5px solid #e8620f;padding:10px 14px;display:flex;align-items:center;gap:10px}
+header img{height:52px}header .id{flex:1;text-align:center}header small{display:block;font-size:11px}h1{margin:2px 0 0;font-size:20px}
+main{max-width:1100px;margin:auto;padding:12px;display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:12px}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+.cx{background:#fff;border-radius:10px;padding:12px}
+input,select,textarea,button{font:inherit;padding:8px;border:1px solid #aab9c8;border-radius:6px;width:100%;margin-top:4px;background:#fff;color:inherit}
+button{background:#1f2f6b;color:#fff;border:0;font-weight:700;cursor:pointer;min-height:40px}button:disabled{opacity:.6}
+.sec{background:#fff;color:#1f2f6b;border:1px solid #1f2f6b}
+.cont{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0;font-size:12px}.cont span{padding:2px 8px;border-radius:10px;background:#eef2f7}
+.item{border:1px solid #d5dde6;border-radius:8px;padding:8px;margin:6px 0;cursor:pointer;background:#fbfcfe}.item:hover,.item.on{border-color:#1f2f6b;background:#eef2fb}
+.item b{display:block}.item small{color:#4a5b70;display:block}
+.sit{display:inline-block;padding:2px 8px;border-radius:10px;font-weight:700;font-size:12px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:8px;margin:2px 2px 0 0}
+.verde{background:#e6f4ea;color:#14652f}.vermelho{background:#fdecea;color:#a4161a}.amarelo{background:#fff8d6;color:#7a5d00}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0}dt{color:#555}dd{margin:0;white-space:pre-wrap;word-break:break-word}
+h2{margin:0 0 8px;color:#1f2f6b;font-size:18px}h3{margin:14px 0 6px;color:#1f2f6b;font-size:15px;border-top:1px solid #dde3f0;padding-top:10px}
+.conf{border-radius:8px;padding:8px;margin:4px 0;font-size:14px}
+.fts{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.fts a{display:block;border:1px solid #d5dde6;border-radius:6px;overflow:hidden;text-decoration:none;color:#1f2f6b;font-size:11px;background:#f6f7fb}
+.fts img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.fts .ic{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:34px}
+.fts span{display:block;padding:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ass{max-height:90px;border:1px solid #d5dde6;border-radius:6px;background:#fff}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:6px 0}.chk input{width:auto;margin:3px 0 0}
+#estado{font-weight:700;padding:6px 0}.ok{color:#14652f}.erro{color:#a4161a}
+.oculto{display:none!important}.lin{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.hist{font-size:13px;color:#4a5b70}
+</style>
+</head>
+<body>
+<header>
+<img src="../Brasao_Santa_Cruz_do_Sul.png" alt="Brasão">
+<div class="id"><small>PREFEITURA DE SANTA CRUZ DO SUL • SEST • DEFESA CIVIL</small><h1>Análise de Pedidos – FGTS Calamidade</h1></div>
+<img src="../Logo_Defesa_Civil_Santa_Cruz_do_Sul.png" alt="Defesa Civil">
+</header>
+<main>
+<section class="cx">
+ <div class="lin"><select id="filtro"><option value="abertos">Em aberto</option><option value="">Todos</option><option>Recebido</option><option>Em análise</option><option>Aguardando complemento</option><option>Deferido</option><option>Indeferido</option><option>Cancelado</option></select>
+ <button id="atualizar" class="sec">Atualizar</button></div>
+ <input id="busca" placeholder="Buscar nome, CPF, protocolo ou rua">
+ <div class="cont" id="cont"></div>
+ <div id="lista"></div>
+ <button id="csv" class="sec" style="margin-top:10px">Baixar lista para a Caixa (CSV)</button>
+</section>
+<section class="cx" id="det"><p>Selecione um pedido à esquerda.</p></section>
+</main>
+<script>
+const URL_ENVIO='COLE_AQUI_A_URL_DO_APPS_SCRIPT_FGTS';
+const q=new URLSearchParams(location.search),CHAVE=q.get('chave')||'';
+let OP={nome:'',cargo:'',mat:''};
+(()=>{const p=q.get('op');if(p)try{let b=p.replace(/-/g,'+').replace(/_/g,'/');b+='='.repeat((4-b.length%4)%4);const j=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0))));OP={nome:j.n||'',cargo:j.c||'',mat:j.m||''}}catch(e){}
+ if(!OP.nome)try{OP=JSON.parse(localStorage.getItem('fgtsOp')||'null')||OP}catch(e){}})();
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const COR={'Recebido':'#e8f0fe;color:#1a3d8f','Em análise':'#fff4e5;color:#8a4b00','Aguardando complemento':'#fff8d6;color:#7a5d00','Deferido':'#e6f4ea;color:#14652f','Indeferido':'#fdecea;color:#a4161a','Cancelado':'#f5f5f5;color:#555'};
+async function chamar(c){if(/COLE_AQUI/.test(URL_ENVIO))throw Error('Painel ainda não ligado ao Apps Script.');const r=await fetch(URL_ENVIO,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...c,chave:CHAVE})});const j=await r.json();if(!j.ok)throw Error(j.erro||'Falha.');return j}
+let atual='',tBusca;
+async function carregar(){
+ $('lista').innerHTML='Carregando…';
+ try{const j=await chamar({acao:'lista',situacao:$('filtro').value,busca:$('busca').value});
+  $('cont').innerHTML=Object.entries(j.contagem).map(([k,v])=>'<span>'+esc(k)+': <b>'+v+'</b></span>').join('');
+  $('lista').innerHTML=j.itens.length?j.itens.map(i=>'<div class="item'+(i.protocolo===atual?' on':'')+'" data-p="'+esc(i.protocolo)+'"><b>'+esc(i.protocolo)+' – '+esc(i.nome)+'</b><small>'+esc(i.endereco)+'</small><small>'+esc(i.recebidoEm)+' • '+i.provas+' arquivo(s)</small>'+
+   '<span class="sit" style="background:'+(COR[i.situacao]||'#eee')+'">'+esc(i.situacao)+'</span> '+
+   '<span class="tag '+(/^M19-/.test(i.m19)?'verde':'vermelho')+'">M19: '+(/^M19-/.test(i.m19)?'sim':'não')+'</span>'+
+   '<span class="tag '+(/^Na lista/.test(i.lista)?'verde':/Mesma rua/.test(i.lista)?'amarelo':'vermelho')+'">Lista: '+(/^Na lista/.test(i.lista)?'sim':/Mesma rua/.test(i.lista)?'rua':'não')+'</span></div>').join(''):'<p>Nenhum pedido.</p>';
+  document.querySelectorAll('.item').forEach(d=>d.onclick=()=>abrir(d.dataset.p));
+ }catch(e){$('lista').innerHTML='<p class="erro">'+esc(e.message)+'</p>'}
+}
+async function abrir(p,reconferir){
+ atual=p;document.querySelectorAll('.item').forEach(d=>d.classList.toggle('on',d.dataset.p===p));
+ const det=$('det');det.innerHTML='Abrindo '+esc(p)+'…';
+ try{const j=await chamar({acao:'abrir',protocolo:p,reconferir:!!reconferir}),r=j.dados;
+  const m19=(r.m19||[]).filter(x=>!x.erro),lista=r.lista||[],dentro=lista.filter(x=>x.dentro);
+  const fotos=j.arquivos.map(a=>'<a href="'+esc(a.url)+'" target="_blank" rel="noopener" title="'+esc(a.nome)+'">'+(a.dados?'<img src="'+a.dados+'">':'<div class="ic">'+(/^video/.test(a.tipo)?'🎥':'📄')+'</div>')+'<span>'+esc(a.cat||'')+' '+esc(a.nome)+'</span></a>').join('');
+  det.innerHTML='<h2>'+esc(r.protocolo)+' <span class="sit" style="background:'+(COR[r.situacao]||'#eee')+'">'+esc(r.situacao)+'</span></h2>'+
+  '<dl><dt>Requerente</dt><dd>'+esc(r.nome)+'</dd><dt>CPF</dt><dd>'+esc(String(r.cpf).replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'))+'</dd><dt>Telefone</dt><dd>'+esc(r.telefone)+'</dd><dt>E-mail</dt><dd>'+esc(r.email||'—')+'</dd>'+
+  '<dt>Endereço</dt><dd>'+esc(r.endereco)+' <a target="_blank" rel="noopener" href="https://maps.google.com/?q='+encodeURIComponent(r.logradouro+', '+r.numero+', '+r.bairro+', Santa Cruz do Sul RS')+'">mapa</a></dd>'+
+  '<dt>Vínculo</dt><dd>'+esc(r.vinculo)+(r.resideDesde?' – desde '+esc(r.resideDesde):'')+'</dd><dt>Atendido?</dt><dd>'+esc(r.atendido)+(r.protM19?' – '+esc(r.protM19):'')+'</dd>'+
+  '<dt>Danos</dt><dd>'+esc((r.danos||[]).join('; ')||'—')+'</dd><dt>Relato</dt><dd>'+esc(r.relato||'—')+'</dd><dt>Recebido</dt><dd>'+esc(r.recebidoEmTxt)+'</dd></dl>'+
+  '<h3>Conferências automáticas <button class="sec" id="reconf" style="width:auto;min-height:30px;padding:2px 10px;font-size:13px">Conferir de novo</button></h3>'+
+  '<div class="conf '+(m19.length?'verde':'vermelho')+'"><b>M19:</b> '+(m19.length?m19.map(x=>esc(x.protocolo)+' – '+esc(x.endereco)+' ('+esc(x.motivo)+'; '+esc(x.situacao)+(x.data?'; '+esc(x.data):'')+(x.solicitante?'; solicitante: '+esc(x.solicitante):'')+')').join('<br>'):((r.m19||[])[0]&&r.m19[0].erro?esc(r.m19[0].erro):'nenhum atendimento encontrado para este endereço.'))+'</div>'+
+  '<div class="conf '+(dentro.length?'verde':lista.length?'amarelo':'vermelho')+'"><b>Lista de áreas afetadas:</b> '+(lista.length?lista.map(x=>(x.dentro?'✔ ':'✖ ')+esc(x.trecho)).join('<br>'):'endereço fora da relação enviada à Caixa – exige provas.')+'</div>'+
+  '<h3>Fotos, vídeos e documentos ('+j.arquivos.length+') – <a href="'+esc(j.pasta)+'" target="_blank" rel="noopener">abrir pasta</a></h3><div class="fts">'+fotos+'</div>'+
+  '<h3>Declaração de veracidade e assinatura</h3><p style="margin:0">Aceita pelo requerente em '+esc(r.recebidoEmTxt)+'. '+(r.requerimentoUrl?'<a href="'+esc(r.requerimentoUrl)+'" target="_blank" rel="noopener">Ver requerimento assinado (PDF)</a>':'')+'</p>'+(r.assinaturaDados?'<img class="ass" src="'+r.assinaturaDados+'" alt="Assinatura">':'')+
+  '<h3>Decisão</h3>'+
+  '<div class="lin"><label>Servidor<input id="opNome" value="'+esc(OP.nome)+'"></label><label>Matrícula<input id="opMat" value="'+esc(OP.mat)+'"></label></div>'+
+  '<label>Cargo<input id="opCargo" value="'+esc(OP.cargo)+'"></label>'+
+  '<label>Nova situação<select id="sit"><option>Em análise</option><option>Aguardando complemento</option><option>Deferido</option><option>Indeferido</option><option>Cancelado</option></select></label>'+
+  '<div id="boxFund">'+Object.entries(j.fundamentos).map(([k,t])=>'<label class="chk"><input type="checkbox" value="'+k+'"'+((k==='m19'&&m19.length)||(k==='lista'&&dentro.length)?' checked':'')+'> '+esc(t)+'</label>').join('')+
+  (m19.length>1?'<label>Protocolo M19 que fundamenta<select id="m19Usado">'+m19.map(x=>'<option>'+esc(x.protocolo)+'</option>').join('')+'</select></label>':'')+'</div>'+
+  '<label>Motivo / observação <small>(aparece para o requerente se for complemento ou indeferimento)</small><textarea id="motivo">'+esc(r.motivo||'')+'</textarea></label>'+
+  '<div id="estado"></div><button id="decidir">Registrar decisão</button>'+(r.pdf?' <button class="sec" id="verPdf" style="margin-top:6px">Ver declaração emitida</button>':'')+
+  '<h3>Histórico</h3><div class="hist">'+(r.historico||[]).map(h=>esc(new Date(h.em).toLocaleString('pt-BR'))+' – '+esc(h.por)+': '+esc(h.acao)).join('<br>')+'</div>';
+  const sit=$('sit');sit.value=r.situacao==='Recebido'?'Em análise':r.situacao;
+  const vf=()=>$('boxFund').classList.toggle('oculto',sit.value!=='Deferido');sit.onchange=vf;vf();
+  $('reconf').onclick=()=>abrir(p,true);
+  if($('verPdf'))$('verPdf').onclick=()=>pdf(p);
+  $('decidir').onclick=async()=>{
+   const b=$('decidir'),est=$('estado'),fund=[...$('boxFund').querySelectorAll('input:checked')].map(i=>i.value);
+   OP={nome:$('opNome').value.trim(),cargo:$('opCargo').value.trim(),mat:$('opMat').value.trim()};try{localStorage.setItem('fgtsOp',JSON.stringify(OP))}catch(e){}
+   if(sit.value==='Deferido'&&!fund.length){est.textContent='Marque ao menos um fundamento.';est.className='erro';return}
+   if(sit.value==='Deferido'&&!m19.length&&!dentro.length&&!fund.includes('provas')){est.textContent='Sem M19 e fora da lista: só defira pela análise das provas.';est.className='erro';return}
+   if(sit.value==='Deferido'&&!confirm('Deferir e emitir a declaração para '+r.nome+'?'))return;
+   b.disabled=true;est.textContent='Registrando…';est.className='';
+   try{const d=await chamar({acao:'decidir',dados:{protocolo:p,situacao:sit.value,fundamentos:fund,motivo:$('motivo').value,m19Usado:$('m19Usado')?$('m19Usado').value:'',opNome:OP.nome,opCargo:OP.cargo,opMat:OP.mat,reemitir:r.situacao==='Deferido'}});
+    est.textContent='Decisão registrada: '+d.situacao+(d.pdf?'. Declaração emitida.':'.');est.className='ok';carregar();setTimeout(()=>abrir(p),800)}
+   catch(e){est.textContent=e.message;est.className='erro'}finally{b.disabled=false}
+  };
+ }catch(e){det.innerHTML='<p class="erro">'+esc(e.message)+'</p>'}
+}
+async function pdf(p){try{const j=await chamar({acao:'verDeclaracao',protocolo:p});const w=window.open();const b=Uint8Array.from(atob(j.pdf),c=>c.charCodeAt(0));const u=URL.createObjectURL(new Blob([b],{type:'application/pdf'}));if(w)w.location=u;else location=u}catch(e){alert(e.message)}}
+$('csv').onclick=async()=>{try{const j=await chamar({acao:'csvCaixa'});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j.csv],{type:'text/csv'}));a.download=j.nome;a.click()}catch(e){alert(e.message)}};
+$('atualizar').onclick=carregar;$('filtro').onchange=carregar;$('busca').oninput=()=>{clearTimeout(tBusca);tBusca=setTimeout(carregar,500)};
+if(!CHAVE)$('lista').innerHTML='<p class="erro">Link incompleto: falta a chave de acesso do painel.</p>';else carregar();
+</script>
+</body>
+</html>
