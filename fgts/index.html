@@ -304,14 +304,14 @@ form.onsubmit=async ev=>{
 };
 
 /* consulta e complemento */
-const COR={'Aguardando vistoria':'#e0f2f1;color:#00695c','Recebido':'#e8f0fe;color:#1a3d8f','Em análise':'#fff4e5;color:#8a4b00','Aguardando complemento':'#fff8d6;color:#7a5d00','Deferido':'#e6f4ea;color:#14652f','Indeferido':'#fdecea;color:#a4161a','Cancelado':'#f5f5f5;color:#555'};
+const COR={'Aguardando ratificação':'#ede7f6;color:#4527a0','Aguardando vistoria':'#e0f2f1;color:#00695c','Recebido':'#e8f0fe;color:#1a3d8f','Em análise':'#fff4e5;color:#8a4b00','Aguardando complemento':'#fff8d6;color:#7a5d00','Deferido':'#e6f4ea;color:#14652f','Indeferido':'#fdecea;color:#a4161a','Cancelado':'#f5f5f5;color:#555'};
 let consAtual=null;
 $('cBusca').onclick=async()=>{
  const protocolo=$('cProt').value.trim(),cpf=$('cCpf').value;$('cRes').classList.add('oculto');$('cComp').classList.add('oculto');
  if(!protocolo||cpf.replace(/\D/g,'').length!==11){msg($('cEstado'),'Informe o protocolo e o CPF.','erro');return}
  msg($('cEstado'),'Consultando…');
  try{const d=(await chamar({acao:'consulta',protocolo,cpf})).dados;consAtual={protocolo:d.protocolo,cpf};msg($('cEstado'),'');
-  const expl={'Recebido':'Seu pedido foi recebido e aguarda análise.','Em análise':'A equipe da Defesa Civil está analisando seu pedido.','Aguardando vistoria':'A Defesa Civil fará uma vistoria no imóvel. A equipe pode entrar em contato pelo telefone informado.','Aguardando complemento':'Precisamos de mais informações ou arquivos. Veja abaixo.','Deferido':'Prejuízo confirmado. Seu endereço será incluído na relação complementar enviada à Caixa. Baixe a declaração e guarde: quando a Caixa liberar, faça novo pedido no App FGTS (prazo: '+d.prazo+').','Indeferido':'Pedido não aprovado.','Cancelado':'Pedido cancelado.'}[d.situacao]||'';
+  const expl={'Recebido':'Seu pedido foi recebido e aguarda análise.','Em análise':'A equipe da Defesa Civil está analisando seu pedido.','Aguardando vistoria':'A Defesa Civil fará uma visita técnica ao imóvel. A equipe pode entrar em contato pelo telefone informado.','Aguardando ratificação':'A avaliação técnica foi concluída e aguarda a decisão final da Defesa Civil.','Aguardando complemento':'Precisamos de mais informações ou arquivos. Veja abaixo.','Deferido':'Prejuízo confirmado. Seu endereço será incluído na relação complementar enviada à Caixa. Baixe a declaração e guarde: quando a Caixa liberar, faça novo pedido no App FGTS (prazo: '+d.prazo+').','Indeferido':'Pedido não aprovado.','Cancelado':'Pedido cancelado.'}[d.situacao]||'';
   $('cRes').innerHTML='<p style="margin:0 0 6px"><b>'+esc(d.protocolo)+'</b> • '+esc(d.nome)+'</p><p style="margin:0 0 6px">'+esc(d.endereco)+'</p><span class="sit" style="background:'+(COR[d.situacao]||'#eee')+'">'+esc(d.situacao)+'</span><p>'+esc(expl)+'</p>'+(d.motivo?'<p><b>Observação da Defesa Civil:</b> '+esc(d.motivo)+'</p>':'')+(d.temDeclaracao?'<button type="button" id="cBaixar">Baixar declaração (PDF)</button>':'');
   $('cRes').classList.remove('oculto');
   if(d.temDeclaracao)$('cBaixar').onclick=baixar;

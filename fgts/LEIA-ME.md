@@ -32,17 +32,20 @@ O sistema tem três partes:
 
 ## Fluxo
 
-1. O cidadão preenche o formulário e anexa fotos e vídeos (tirados na hora ou da galeria) e documentos. Depois lê a **Declaração de Veracidade e Responsabilidade**, marca o aceite e **assina com o dedo**. Recebe um protocolo `FGTS-2026-0001`.
-2. O servidor confere automaticamente o pedido de duas formas:
-   - No **M19**, pelo protocolo informado ou pelo mesmo endereço.
-   - Na aba **Áreas afetadas**.
-3. No painel, o servidor pode marcar **Aguardando vistoria** quando precisar ir ao local; a vistoria é registrada no M19 e depois aparece em "Conferir de novo". Em seguida, escolhe uma de três decisões:
-   - **Deferir**, marcando um ou mais fundamentos: M19, lista ou provas. Ao deferir, o sistema gera a declaração em PDF, inclui o endereço na aba **Lista Caixa** e envia a declaração por e-mail ao cidadão, se ele informou e-mail.
-   - Pedir **complemento**: o cidadão envia o que falta pela aba "Consultar pedido".
-   - **Indeferir**, informando o motivo.
-4. O cidadão consulta a situação com o protocolo e o CPF e baixa a declaração para anexar no App FGTS.
+1. **Cidadão:** preenche o cadastro, informa a negativa da Caixa, cola o link do Google Maps e anexa fotos, vídeos e documentos. Depois aceita a Declaração de Veracidade e Responsabilidade e assina com o dedo. Recebe um protocolo `FGTS-2026-0001`.
+2. **Conferência automática:** o sistema procura o endereço no M19 (protocolo ou mesmo endereço) e na aba "Áreas afetadas".
+3. **Avaliação técnica**, no painel: o avaliador responde, para cada informação do requerente, Concordo, Não concordo ou Não foi possível verificar.
+   - As informações avaliadas são: residência, danos compatíveis com o evento, fotos e vídeos do imóvel, e localização.
+   - Quando é preciso ir ao local, o avaliador marca **Visita técnica necessária**, e o pedido fica "Aguardando vistoria". Depois da visita, ele registra uma nova avaliação com data, resultado (prejuízo constatado ou não), equipe e protocolo M19.
+   - O parecer pode ser favorável, desfavorável ou inconclusivo. Ficam registrados nome, cargo, matrícula, data e hora do avaliador.
+4. **Ratificação**, no painel: o responsável confirma a decisão.
+   - As decisões possíveis são deferir, pedir complemento, indeferir ou cancelar.
+   - Ficam registrados nome, cargo, matrícula, data e hora de quem ratificou.
+   - Só é possível deferir com uma avaliação favorável. O fundamento "visita técnica" exige uma visita com prejuízo constatado.
+   - Ao deferir, o sistema gera a declaração em PDF, com avaliador, ratificador e visita, e inclui o endereço na aba "Lista Caixa", que é a relação complementar.
+5. **Consulta do cidadão:** ele acompanha a situação pelo protocolo e pelo CPF, envia o complemento pedido e baixa a declaração.
 
-Quando o endereço não está no M19 nem na lista, o painel só permite deferir se o fundamento "provas" estiver marcado.
+Na planilha ficam as colunas "Parecer da avaliação", "Avaliado por", "Data da avaliação", "Itens da avaliação", "Visita técnica", "Ratificado por" e "Data da ratificação". O histórico completo fica no registro de cada pedido.
 
 ## Limites
 

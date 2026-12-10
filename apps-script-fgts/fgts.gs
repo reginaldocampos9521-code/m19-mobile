@@ -22,18 +22,28 @@ const FG = {
   M19_PLANILHA: 'M19 – Controle de Vistorias',
   COORD: ['Reginaldo Martins Brito de Campos', 'Secretário Municipal de Segurança e Trânsito', 'Coordenador Municipal de Proteção e Defesa Civil'],
   AZUL: '#1f2f6b', W: 493,
-  STATUS: ['Recebido', 'Em análise', 'Aguardando vistoria', 'Aguardando complemento', 'Deferido', 'Indeferido', 'Cancelado'],
-  ABERTOS: ['Recebido', 'Em análise', 'Aguardando vistoria', 'Aguardando complemento'],
+  STATUS: ['Recebido', 'Em análise', 'Aguardando vistoria', 'Aguardando complemento', 'Aguardando ratificação', 'Deferido', 'Indeferido', 'Cancelado'],
+  ABERTOS: ['Recebido', 'Em análise', 'Aguardando vistoria', 'Aguardando complemento', 'Aguardando ratificação'],
+  ITENS_AVAL: {
+    residencia: 'O requerente reside no endereço informado',
+    danos: 'Os danos relatados são compatíveis com o evento de 21/09/2026',
+    arquivos: 'As fotos, os vídeos e os documentos são do imóvel e mostram os danos',
+    localizacao: 'A localização no mapa confere com o endereço'
+  },
+  RESP_AVAL: { concordo: 'Concordo', discordo: 'Não concordo', nao_verificado: 'Não foi possível verificar' },
+  PARECER: { favoravel: 'Favorável', desfavoravel: 'Desfavorável', inconclusivo: 'Inconclusivo – precisa de visita técnica ou complemento' },
   CAIXA_OP: ['Pedido negado pela Caixa', 'App FGTS não aceitou o endereço', 'Ainda não pediu'],
   FUNDAMENTOS: {
     m19: 'Vistoria ou atendimento da Defesa Civil registrado no M19',
     lista: 'Endereço incluído na relação de áreas afetadas encaminhada à Caixa',
-    provas: 'Análise dos documentos e provas de prejuízo apresentados pelo requerente'
+    provas: 'Análise dos documentos e provas de prejuízo apresentados pelo requerente',
+    visita: 'Visita técnica da Defesa Civil ao imóvel, com prejuízo constatado'
   },
   CABEC: ['Protocolo', 'Recebido em', 'Nome', 'CPF', 'Telefone', 'E-mail', 'Logradouro', 'Número', 'Complemento',
     'Bairro/localidade', 'CEP', 'Vínculo com o imóvel', 'Danos informados', 'Protocolo M19 informado',
     'Conferência M19', 'Conferência lista de áreas', 'Provas anexadas', 'Situação', 'Fundamento',
-    'Motivo / observações', 'Analisado por', 'Data da análise', 'Declaração (PDF)', 'Pasta de provas', 'Registro (JSON)', 'Localização', 'Situação na Caixa'],
+    'Motivo / observações', 'Ratificado por', 'Data da ratificação', 'Declaração (PDF)', 'Pasta de provas', 'Registro (JSON)', 'Localização', 'Situação na Caixa',
+    'Parecer da avaliação', 'Avaliado por', 'Data da avaliação', 'Itens da avaliação', 'Visita técnica'],
   AREAS: ['Logradouro', 'Bairro/localidade', 'Nº inicial', 'Nº final', 'CEP', 'Observação'],
   CAIXA: ['UF', 'Município', 'CEP', 'Logradouro', 'Número', 'Complemento', 'Bairro', 'Protocolo FGTS', 'Fundamento', 'Deferido em'],
   DANOS: ['Água entrou na residência', 'Perda de móveis ou eletrodomésticos', 'Destelhamento ou dano no telhado',
@@ -50,7 +60,7 @@ const FG_DECLARACAO = [
 ];
 const FGCOL = {}; FG.CABEC.forEach(function (c, i) { FGCOL[c] = i + 1; });
 const FGCOR = {
-  'Recebido': ['#e8f0fe', '#1a3d8f'], 'Aguardando vistoria': ['#e0f2f1', '#00695c'], 'Em análise': ['#fff4e5', '#8a4b00'], 'Aguardando complemento': ['#fff8d6', '#7a5d00'],
+  'Recebido': ['#e8f0fe', '#1a3d8f'], 'Aguardando vistoria': ['#e0f2f1', '#00695c'], 'Aguardando ratificação': ['#ede7f6', '#4527a0'], 'Em análise': ['#fff4e5', '#8a4b00'], 'Aguardando complemento': ['#fff8d6', '#7a5d00'],
   'Deferido': ['#e6f4ea', '#14652f'], 'Indeferido': ['#fdecea', '#a4161a'], 'Cancelado': ['#f5f5f5', '#555555']
 };
 
@@ -130,7 +140,7 @@ function doPost(e) {
     const q = JSON.parse(e.postData.contents || '{}');
     const cfg = fgCfg_();
     const publico = { textos: fgTextos_, upIni: fgUpIni_, upParte: fgUpParte_, pedido: fgPedido_, consulta: fgConsulta_, declaracao: fgDeclaracaoCidadao_, complemento: fgComplemento_ };
-    const painel = { lista: fgLista_, abrir: fgAbrir_, decidir: fgDecidir_, verDeclaracao: fgVerDeclaracao_, csvCaixa: fgCsvCaixa_ };
+    const painel = { avaliar: fgAvaliar_, lista: fgLista_, abrir: fgAbrir_, decidir: fgDecidir_, verDeclaracao: fgVerDeclaracao_, csvCaixa: fgCsvCaixa_ };
     if (publico[q.acao]) return fgJson_(Object.assign({ ok: true }, publico[q.acao](q, cfg)));
     if (painel[q.acao]) {
       if (!q.chave || String(q.chave) !== cfg.chave) throw Error('Chave de acesso do painel inválida.');
@@ -300,7 +310,7 @@ function fgAbrir_(q, cfg) {
   c.recebidoEmTxt = fgDh_(r.recebidoEm); c.endereco = fgEndereco_(r); c.mapa = fgMapa_(r);
   if (r.assinatura) try { c.assinaturaDados = 'data:image/png;base64,' + Utilities.base64Encode(DriveApp.getFileById(r.assinatura).getBlob().getBytes()); } catch (x) { }
   if (r.requerimento) c.requerimentoUrl = 'https://drive.google.com/file/d/' + r.requerimento + '/view';
-  return { dados: c, arquivos: arqs, fundamentos: FG.FUNDAMENTOS, pasta: 'https://drive.google.com/drive/folders/' + r.pasta };
+  return { dados: c, arquivos: arqs, fundamentos: FG.FUNDAMENTOS, itensAval: FG.ITENS_AVAL, respAval: FG.RESP_AVAL, pareceres: FG.PARECER, pasta: 'https://drive.google.com/drive/folders/' + r.pasta };
 }
 
 function fgDecidir_(q, cfg) {
@@ -312,12 +322,17 @@ function fgDecidir_(q, cfg) {
   const fund = (Array.isArray(d.fundamentos) ? d.fundamentos : []).filter(function (k) { return FG.FUNDAMENTOS[k]; });
   const motivo = String(d.motivo || '').trim().slice(0, 2000);
   if (sit === 'Deferido' && !fund.length) throw Error('Para deferir, marque ao menos um fundamento.');
+  if (!op.cargo || !op.mat) throw Error('Informe cargo e matrícula de quem ratifica.');
   if ((sit === 'Indeferido' || sit === 'Aguardando complemento') && !motivo) throw Error('Escreva o motivo (ele aparece para o requerente na consulta).');
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   let r;
   try {
     r = fgLer_(cfg, fgProt_(d.protocolo)).r;
     if (r.situacao === 'Deferido' && sit === 'Deferido' && r.pdf && !d.reemitir) throw Error('Pedido já deferido. A declaração já foi emitida.');
+    const ult = (r.avaliacoes || []).slice(-1)[0];
+    if (sit === 'Deferido' && (!ult || ult.parecer !== 'favoravel')) throw Error('Para deferir, é preciso uma avaliação técnica com parecer favorável.');
+    if (fund.indexOf('visita') >= 0 && !(r.avaliacoes || []).some(function (a) { return a.visita === 'realizada' && a.visitaResultado === 'constatado'; }))
+      throw Error('O fundamento "visita técnica" exige uma visita registrada com prejuízo constatado.');
     const antes = r.situacao;
     r.situacao = sit; r.motivo = motivo; r.analisadoPor = op; r.analisadoEm = new Date().toISOString();
     r.fundamentos = fund;
@@ -334,11 +349,54 @@ function fgDecidir_(q, cfg) {
     }
     if (sit === 'Indeferido') try { DriveApp.getFolderById(r.pasta).moveTo(cfg.indef); } catch (x) { }
     else if (antes === 'Indeferido') try { DriveApp.getFolderById(r.pasta).moveTo(cfg.provas); } catch (x) { }
-    r.historico.push({ em: r.analisadoEm, por: op.nome, acao: sit + (motivo ? ' – ' + motivo : '') });
+    r.historico.push({ em: r.analisadoEm, por: op.nome + ' (' + op.cargo + ', mat. ' + op.mat + ')', acao: 'Ratificação: ' + sit + (motivo ? ' – ' + motivo : '') });
     fgGravar_(cfg, r);
   } finally { lock.releaseLock(); }
   try { fgAvisarCidadao_(r); } catch (x) { console.error('E-mail ao cidadão', x); }
   return { protocolo: r.protocolo, situacao: r.situacao, pdf: r.pdf ? 'https://drive.google.com/file/d/' + r.pdf + '/view' : '' };
+}
+
+/** Avaliação técnica: o avaliador concorda (ou não) com cada informação, registra a visita técnica e dá o parecer. */
+function fgAvaliar_(q, cfg) {
+  const d = q.dados || {};
+  const t = function (k, n) { return String(d[k] == null ? '' : d[k]).replace(/\s+/g, ' ').trim().slice(0, n || 120); };
+  const av = { em: new Date().toISOString(), avaliador: { nome: t('opNome'), cargo: t('opCargo'), mat: t('opMat', 40) }, itens: {},
+    visita: ['nao', 'necessaria', 'realizada'].indexOf(d.visita) >= 0 ? d.visita : 'nao',
+    parecer: FG.PARECER[d.parecer] ? d.parecer : '', obs: String(d.obs || '').trim().slice(0, 2000) };
+  if (!av.avaliador.nome || !av.avaliador.cargo || !av.avaliador.mat) throw Error('Informe nome, cargo e matrícula de quem avaliou.');
+  Object.keys(FG.ITENS_AVAL).forEach(function (k) {
+    const v = (d.itens || {})[k]; if (!FG.RESP_AVAL[v]) throw Error('Responda todos os itens da avaliação.'); av.itens[k] = v;
+  });
+  if (av.visita === 'realizada') {
+    av.visitaData = /^\d{4}-\d{2}-\d{2}$/.test(t('visitaData', 10)) ? t('visitaData', 10) : '';
+    av.visitaResultado = ['constatado', 'nao_constatado'].indexOf(d.visitaResultado) >= 0 ? d.visitaResultado : '';
+    av.visitaEquipe = t('visitaEquipe', 200); av.visitaM19 = fgProtM19_(d.visitaM19);
+    if (!av.visitaData || !av.visitaResultado) throw Error('Informe a data e o resultado da visita técnica.');
+  }
+  if (av.visita === 'necessaria') av.parecer = av.parecer || 'inconclusivo';
+  if (!av.parecer) throw Error('Escolha o parecer.');
+  if (av.parecer === 'favoravel' && (av.itens.residencia === 'discordo' || av.itens.danos === 'discordo')) throw Error('Parecer favorável não combina com "Não concordo" em residência ou danos.');
+  if (av.parecer !== 'favoravel' && !av.obs) throw Error('Explique o parecer nas observações.');
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  let r;
+  try {
+    r = fgLer_(cfg, fgProt_(d.protocolo)).r;
+    if (['Deferido', 'Indeferido', 'Cancelado'].indexOf(r.situacao) >= 0) throw Error('Pedido já decidido (' + r.situacao + ').');
+    r.avaliacoes = (r.avaliacoes || []).concat([av]);
+    r.situacao = av.visita === 'necessaria' ? 'Aguardando vistoria' : 'Aguardando ratificação';
+    r.historico.push({ em: av.em, por: av.avaliador.nome + ' (' + av.avaliador.cargo + ', mat. ' + av.avaliador.mat + ')',
+      acao: 'Avaliação técnica: parecer ' + FG.PARECER[av.parecer].split(' –')[0].toLowerCase() + (av.visita !== 'nao' ? '; ' + fgTxtVisita_(av) : '') + (av.obs ? ' – ' + av.obs : '') });
+    fgGravar_(cfg, r);
+  } finally { lock.releaseLock(); }
+  try { fgAvisarCidadao_(r); } catch (x) { console.error('E-mail ao cidadão', x); }
+  return { protocolo: r.protocolo, situacao: r.situacao };
+}
+function fgProtM19_(p) { const m = String(p || '').toUpperCase().match(/M19-\d{4}-\d{4}/); return m ? m[0] : ''; }
+function fgTxtVisita_(a) {
+  if (a.visita === 'necessaria') return 'visita técnica solicitada';
+  if (a.visita !== 'realizada') return 'sem visita técnica';
+  return 'visita técnica em ' + a.visitaData.split('-').reverse().join('/') + ' – prejuízo ' + (a.visitaResultado === 'constatado' ? 'constatado' : 'não constatado') +
+    (a.visitaEquipe ? ' (equipe: ' + a.visitaEquipe + ')' : '') + (a.visitaM19 ? ' – ' + a.visitaM19 : '');
 }
 
 function fgVerDeclaracao_(q, cfg) {
@@ -488,8 +546,13 @@ function fgEmitir_(r, cfg) {
   par(FG.COORD[1], 10, false, H.CENTER, 0);
   par(FG.COORD[2], 10, false, H.CENTER, 22);
   const a = r.analisadoPor || {};
-  par('Análise do pedido: ' + a.nome + (a.cargo ? ' – ' + a.cargo : '') + (a.mat ? ' (matrícula ' + a.mat + ')' : '') + ', em ' + fgDh_(r.analisadoEm) + '.', 8.5, false, H.LEFT, 0)
-    .editAsText().setForegroundColor('#444444');
+  const av = (r.avaliacoes || []).slice(-1)[0] || { avaliador: {} };
+  const vis = (r.avaliacoes || []).filter(function (x) { return x.visita === 'realizada'; }).slice(-1)[0];
+  [['Avaliação técnica', av.avaliador, av.em], ['Ratificação', a, r.analisadoEm]].forEach(function (l) {
+    par(l[0] + ': ' + (l[1].nome || '—') + (l[1].cargo ? ' – ' + l[1].cargo : '') + (l[1].mat ? ' (matrícula ' + l[1].mat + ')' : '') + (l[2] ? ', em ' + fgDh_(l[2]) : '') + '.', 8.5, false, H.LEFT, 0)
+      .editAsText().setForegroundColor('#444444');
+  });
+  if (vis) par('Visita técnica: ' + fgTxtVisita_(vis).replace(/^visita técnica /, '') + '.', 8.5, false, H.LEFT, 0).editAsText().setForegroundColor('#444444');
   doc.saveAndClose();
   const pdf = cfg.decl.createFile(copia.getAs(MimeType.PDF).setName('Declaracao_FGTS_' + r.protocolo + '.pdf'));
   copia.setTrashed(true);
@@ -512,7 +575,7 @@ function fgAvisarCidadao_(r) {
   if (!r.email) return;
   const txt = {
     'Deferido': 'A Defesa Civil confirmou o prejuízo no seu imóvel. Seu endereço será incluído na relação complementar de áreas afetadas enviada à Caixa. A declaração segue em anexo: guarde-a e, quando a Caixa liberar, faça novo pedido no App FGTS (prazo: ' + FG.PRAZO + ').',
-    'Aguardando vistoria': 'A Defesa Civil fará uma vistoria no seu imóvel. A equipe poderá entrar em contato pelo telefone informado.',
+    'Aguardando vistoria': 'A Defesa Civil fará uma visita técnica ao seu imóvel. A equipe poderá entrar em contato pelo telefone informado.',
     'Indeferido': 'Seu pedido foi INDEFERIDO. Motivo: ' + r.motivo,
     'Aguardando complemento': 'Seu pedido precisa de complemento: ' + r.motivo + '\nEnvie pelo mesmo endereço do formulário, na aba "Consultar pedido".'
   }[r.situacao];
@@ -543,6 +606,9 @@ function fgEscreverLinha_(cfg, row, r) {
     r.situacao, (r.fundamentos || []).map(function (k) { return FG.FUNDAMENTOS[k]; }).join('; '), r.motivo || '', a.nome || '',
     r.analisadoEm ? new Date(r.analisadoEm) : '', r.pdf ? 'https://drive.google.com/file/d/' + r.pdf + '/view' : '',
     'https://drive.google.com/drive/folders/' + r.pasta, r.json ? 'https://drive.google.com/file/d/' + r.json + '/view' : '', fgMapa_(r), [r.caixa, r.caixaData ? r.caixaData.split('-').reverse().join('/') : '', r.caixaMotivo].filter(Boolean).join(' – ')];
+  const av = (r.avaliacoes || []).slice(-1)[0];
+  vals.push(av ? FG.PARECER[av.parecer] : '', av ? av.avaliador.nome + ' – ' + av.avaliador.cargo + ' (mat. ' + av.avaliador.mat + ')' : '', av ? new Date(av.em) : '',
+    av ? Object.keys(FG.ITENS_AVAL).map(function (k) { return FG.ITENS_AVAL[k] + ': ' + FG.RESP_AVAL[av.itens[k]]; }).join('; ') : '', av ? fgTxtVisita_(av) : '');
   cfg.sh.getRange(row, 1, 1, vals.length).setValues([vals]);
 }
 /* Envio em partes (fotos, vídeos e PDF): o navegador manda pedaços de 4 MB que vão direto para o Drive. */
