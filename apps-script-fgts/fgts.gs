@@ -79,6 +79,7 @@ function configurarFGTS() {
   p.setProperty('FG_INDEF', sub('04_Indeferidos').getId());
   p.setProperty('FG_CAIXA', sub('05_Lista_Caixa').getId());
   p.setProperty('FG_TEMP', sub('99_Envios_em_andamento').getId());
+  p.setProperty('FG_XLSX', sub('06_Planilha_Excel').getId());
   const mod = sub('00_Modelo');
   if (!p.getProperty('FG_MODELO')) {
     const velhos = mod.getFilesByName('FGTS – Modelo da Declaração (não apagar)');
@@ -120,6 +121,8 @@ function configurarFGTS() {
   const cx = cab('Lista Caixa', FG.CAIXA, 140);
   cx.getRange(2, 3, 5000, 1).setNumberFormat('@');
   cx.getRange(1, 1).setNote('Preenchida automaticamente a cada deferimento (um endereço por linha, sem repetir). Use exportarListaCaixa() para gerar o CSV em 05_Lista_Caixa.');
+  if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'exportarPlanilhaFGTS'; }))
+    ScriptApp.newTrigger('exportarPlanilhaFGTS').timeBased().everyHours(1).create();
   if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'limparEnviosAbandonados'; }))
     ScriptApp.newTrigger('limparEnviosAbandonados').timeBased().everyDays(1).atHour(3).create();
   Logger.log('Pasta: ' + raiz.getUrl());
@@ -717,6 +720,22 @@ function fgRequerimento_(r, pasta, ass) {
     '<span style="font-size:9pt">Assinado na tela do celular em ' + fgDh_(r.assinadoEm) + '</span></div></body></html>';
   return pasta.createFile(Utilities.newBlob(html, 'text/html', 'x.html').getAs(MimeType.PDF).setName(r.protocolo + '_Requerimento_assinado.pdf')).getId();
 }
+/** A cada hora: salva a planilha de controle em Excel na pasta 06_Planilha_Excel (vai para o servidor da Prefeitura). */
+function exportarPlanilhaFGTS() {
+  const cfg = fgCfg_();
+  const pasta = DriveApp.getFolderById(cfg.p.getProperty('FG_XLSX'));
+  const resp = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + cfg.ss.getId() + '/export?format=xlsx',
+    { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (resp.getResponseCode() !== 200) throw Error('Falha ao exportar a planilha (' + resp.getResponseCode() + ').');
+  const nome = 'FGTS_Controle_de_Pedidos.xlsx', blob = resp.getBlob().setName(nome);
+  const it = pasta.getFilesByName(nome);
+  if (it.hasNext()) {
+    const f = it.next();
+    UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files/' + f.getId() + '?uploadType=media', { method: 'patch',
+      contentType: MimeType.MICROSOFT_EXCEL, payload: blob.getBytes(), headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+  } else pasta.createFile(blob);
+}
+
 /** Gatilho diário opcional: apaga envios abandonados com mais de 2 dias. */
 function limparEnviosAbandonados() {
   const it = fgCfg_().temp.getFiles(), lim = Date.now() - 2 * 864e5;
