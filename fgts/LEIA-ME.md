@@ -1,4 +1,6 @@
-# FGTS Calamidade – Declaração de residência em área afetada
+# FGTS Calamidade – Cadastro de quem teve o saque negado
+
+O cadastro é para moradores que tiveram o imóvel atingido no evento de 21/09/2026, não foram atendidos pela Defesa Civil na época e tiveram o saque do FGTS negado pela Caixa. A Defesa Civil verifica cada caso pelas provas enviadas e, se precisar, faz vistoria (registrada no M19). Quando o prejuízo é confirmado, o endereço entra na aba "Lista Caixa", que é a relação complementar de áreas afetadas, e o morador recebe a declaração.
 
 O sistema tem três partes:
 
@@ -34,7 +36,7 @@ O sistema tem três partes:
 2. O servidor confere automaticamente o pedido de duas formas:
    - No **M19**, pelo protocolo informado ou pelo mesmo endereço.
    - Na aba **Áreas afetadas**.
-3. No painel, o servidor escolhe uma de três decisões:
+3. No painel, o servidor pode marcar **Aguardando vistoria** quando precisar ir ao local; a vistoria é registrada no M19 e depois aparece em "Conferir de novo". Em seguida, escolhe uma de três decisões:
    - **Deferir**, marcando um ou mais fundamentos: M19, lista ou provas. Ao deferir, o sistema gera a declaração em PDF, inclui o endereço na aba **Lista Caixa** e envia a declaração por e-mail ao cidadão, se ele informou e-mail.
    - Pedir **complemento**: o cidadão envia o que falta pela aba "Consultar pedido".
    - **Indeferir**, informando o motivo.

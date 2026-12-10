@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1f2f6b">
-<title>Declaração para Saque do FGTS • Defesa Civil de Santa Cruz do Sul</title>
+<title>Cadastro FGTS Calamidade – Saque negado • Defesa Civil de Santa Cruz do Sul</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#edf2f6;color:#17283b;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -57,14 +57,14 @@ legend{font-weight:700;padding:0 4px;color:#1f2f6b}
 <body>
 <header>
 <img src="../Brasao_Santa_Cruz_do_Sul.png" alt="Brasão de Santa Cruz do Sul">
-<div class="id"><small>PREFEITURA DE SANTA CRUZ DO SUL • SEST • DEFESA CIVIL</small><h1>Declaração para Saque do FGTS</h1></div>
+<div class="id"><small>PREFEITURA DE SANTA CRUZ DO SUL • SEST • DEFESA CIVIL</small><h1>Cadastro FGTS Calamidade</h1><small style="margin-top:2px">Saque negado pela Caixa</small></div>
 <img src="../Logo_Defesa_Civil_Santa_Cruz_do_Sul.png" alt="Defesa Civil de Santa Cruz do Sul">
 </header>
 <main>
 <div class="abas"><button type="button" id="abaPed" class="on">Fazer pedido</button><button type="button" id="abaCons">Consultar pedido</button></div>
 
 <form id="form" novalidate>
-<div class="aviso">Use este formulário <b>somente se você não tem comprovante de residência</b> em seu nome para pedir o saque do FGTS por calamidade (<span class="evento">evento climático de 21/09/2026</span>). A Defesa Civil analisa o pedido e, se aprovado, emite a declaração para você anexar no <b>App FGTS</b>. Prazo do saque na Caixa: <b class="prazo">14/01/2027</b>.</div>
+<div class="aviso">Este cadastro é para quem <b>teve o imóvel atingido</b> pelo <span class="evento">evento climático de 21/09/2026</span>, <b>não recebeu atendimento da Defesa Civil</b> na época e <b>teve o saque do FGTS negado pela Caixa</b>. A Defesa Civil vai verificar cada caso, inclusive com vistoria no local, se for preciso. Confirmado o prejuízo, o endereço é incluído na relação complementar enviada à Caixa e você recebe a declaração. Prazo do saque: <b class="prazo">14/01/2027</b>.</div>
 
 <fieldset><legend>1. Seus dados</legend>
 <label>Nome completo<input name="nome" required autocomplete="name"></label>
@@ -95,14 +95,25 @@ legend{font-weight:700;padding:0 4px;color:#1f2f6b}
 <label>Mora lá desde<input name="resideDesde" placeholder="Ex.: 2019"></label></div>
 </fieldset>
 
-<fieldset><legend>3. Atendimento da Defesa Civil</legend>
+<fieldset><legend>3. Pedido na Caixa e atendimento</legend>
+<p style="font-weight:600;margin:4px 0">O que aconteceu quando você pediu o saque do FGTS?</p>
 <div class="op">
-<label class="chk"><input type="radio" name="atendido" value="sim"> Sim, a Defesa Civil esteve no imóvel ou me atendeu</label>
-<label class="chk"><input type="radio" name="atendido" value="nao"> Não fui atendido(a)</label>
-<label class="chk"><input type="radio" name="atendido" value="nao sei" checked> Não sei</label>
+<label class="chk"><input type="radio" name="caixa" value="Pedido negado pela Caixa"> Pedi e a Caixa negou</label>
+<label class="chk"><input type="radio" name="caixa" value="App FGTS não aceitou o endereço"> O App FGTS não aceitou meu endereço</label>
+<label class="chk"><input type="radio" name="caixa" value="Ainda não pediu"> Ainda não pedi</label>
+</div>
+<div id="boxCaixa" class="oculto">
+<div class="duas"><label>Quando foi?<input name="caixaData" type="date"></label><label>Nº do pedido na Caixa, se tiver<input name="caixaNum"></label></div>
+<label>O que a Caixa ou o aplicativo informou?<textarea name="caixaMotivo" style="min-height:60px" placeholder="Ex.: endereço fora da área afetada"></textarea></label>
+<p class="nota" style="margin:0">Se puder, anexe no item 5 um <b>print da tela</b> com a negativa.</p>
+</div>
+<p style="font-weight:600;margin:14px 0 4px">A Defesa Civil esteve no seu imóvel durante o evento?</p>
+<div class="op">
+<label class="chk"><input type="radio" name="atendido" value="nao" checked> Não, não fui atendido(a)</label>
+<label class="chk"><input type="radio" name="atendido" value="sim"> Sim, fui atendido(a)</label>
 </div>
 <label id="boxM19" class="oculto">Número do protocolo do atendimento, se tiver<input name="protM19" placeholder="M19-2026-0000"></label>
-<p class="nota">Quem não está na relação de endereços atingidos precisa comprovar os prejuízos com fotos, vídeos e documentos.</p>
+<p class="nota">Como não houve vistoria na época, as fotos, os vídeos e os documentos do item 5 são a sua prova dos prejuízos.</p>
 </fieldset>
 
 <fieldset><legend>4. O que aconteceu</legend>
@@ -117,7 +128,7 @@ legend{font-weight:700;padding:0 4px;color:#1f2f6b}
 <button type="button" class="sec" data-abre="camVideo">🎥 Gravar vídeo</button>
 <button type="button" class="sec" data-abre="galeria">🖼️ Da galeria</button>
 </div>
-<p class="nota" style="margin-top:12px"><b>Documentos</b> (comprovante em nome de outra pessoa, nota fiscal, certidão de casamento, contrato de aluguel etc.): foto ou PDF.</p>
+<p class="nota" style="margin-top:12px"><b>Documentos</b>: print da negativa da Caixa, comprovante de residência, notas fiscais de conserto ou compra, contrato de aluguel etc. (foto ou PDF).</p>
 <div class="botoes" style="grid-template-columns:1fr"><button type="button" class="sec" data-abre="docs">📄 Anexar documento</button></div>
 <input type="file" id="camFoto" accept="image/*" capture="environment" class="oculto" data-cat="local">
 <input type="file" id="camVideo" accept="video/*" capture="environment" class="oculto" data-cat="local">
@@ -194,6 +205,7 @@ form.elements.cep.addEventListener('input',async()=>{const e=form.elements.cep;c
  if(d.length!==8)return;try{const j=await (await fetch('https://viacep.com.br/ws/'+d+'/json/')).json();if(j.erro)return;
  if(j.logradouro&&!form.elements.logradouro.value)form.elements.logradouro.value=j.logradouro;if(j.bairro&&!form.elements.bairro.value)form.elements.bairro.value=j.bairro;
  if(j.localidade&&j.localidade!=='Santa Cruz do Sul')msg(estado,'Atenção: este CEP é de '+j.localidade+'. O pedido vale só para imóveis em Santa Cruz do Sul.','erro')}catch(x){}});
+form.querySelectorAll('[name=caixa]').forEach(r=>r.onchange=()=>$('boxCaixa').classList.toggle('oculto',form.elements.caixa.value==='Ainda não pediu'));
 form.querySelectorAll('[name=atendido]').forEach(r=>r.onchange=()=>$('boxM19').classList.toggle('oculto',form.elements.atendido.value!=='sim'));
 
 /* localização (link do Google Maps ou GPS) */
@@ -270,6 +282,7 @@ form.onsubmit=async ev=>{
  const falta=[...form.querySelectorAll('[required]')].find(el=>!el.value.trim());
  if(falta){msg(estado,'Preencha os campos obrigatórios.','erro');falta.focus();return}
  if(form.elements.cpf.value.replace(/\D/g,'').length!==11){msg(estado,'Confira o CPF.','erro');form.elements.cpf.focus();return}
+ if(!form.elements.caixa.value){msg(estado,'Informe o que aconteceu no pedido de saque na Caixa (item 3).','erro');form.querySelector('[name=caixa]').focus();return}
  if(!/^https:\/\/\S+$/i.test(lk.value.trim())){msg(estado,'Cole o link do Google Maps do imóvel (ou use "Estou no imóvel").','erro');lk.focus();return}
  const danos=[...form.querySelectorAll('[name=danos]:checked')].map(i=>i.value);
  if(!danos.length&&!form.elements.relato.value.trim()){msg(estado,'Marque ou descreva os danos sofridos.','erro');return}
@@ -291,14 +304,14 @@ form.onsubmit=async ev=>{
 };
 
 /* consulta e complemento */
-const COR={'Recebido':'#e8f0fe;color:#1a3d8f','Em análise':'#fff4e5;color:#8a4b00','Aguardando complemento':'#fff8d6;color:#7a5d00','Deferido':'#e6f4ea;color:#14652f','Indeferido':'#fdecea;color:#a4161a','Cancelado':'#f5f5f5;color:#555'};
+const COR={'Aguardando vistoria':'#e0f2f1;color:#00695c','Recebido':'#e8f0fe;color:#1a3d8f','Em análise':'#fff4e5;color:#8a4b00','Aguardando complemento':'#fff8d6;color:#7a5d00','Deferido':'#e6f4ea;color:#14652f','Indeferido':'#fdecea;color:#a4161a','Cancelado':'#f5f5f5;color:#555'};
 let consAtual=null;
 $('cBusca').onclick=async()=>{
  const protocolo=$('cProt').value.trim(),cpf=$('cCpf').value;$('cRes').classList.add('oculto');$('cComp').classList.add('oculto');
  if(!protocolo||cpf.replace(/\D/g,'').length!==11){msg($('cEstado'),'Informe o protocolo e o CPF.','erro');return}
  msg($('cEstado'),'Consultando…');
  try{const d=(await chamar({acao:'consulta',protocolo,cpf})).dados;consAtual={protocolo:d.protocolo,cpf};msg($('cEstado'),'');
-  const expl={'Recebido':'Seu pedido foi recebido e aguarda análise.','Em análise':'A equipe da Defesa Civil está analisando seu pedido.','Aguardando complemento':'Precisamos de mais informações ou arquivos. Veja abaixo.','Deferido':'Pedido aprovado. Baixe a declaração e anexe no App FGTS como comprovante de endereço, até '+d.prazo+'.','Indeferido':'Pedido não aprovado.','Cancelado':'Pedido cancelado.'}[d.situacao]||'';
+  const expl={'Recebido':'Seu pedido foi recebido e aguarda análise.','Em análise':'A equipe da Defesa Civil está analisando seu pedido.','Aguardando vistoria':'A Defesa Civil fará uma vistoria no imóvel. A equipe pode entrar em contato pelo telefone informado.','Aguardando complemento':'Precisamos de mais informações ou arquivos. Veja abaixo.','Deferido':'Prejuízo confirmado. Seu endereço será incluído na relação complementar enviada à Caixa. Baixe a declaração e guarde: quando a Caixa liberar, faça novo pedido no App FGTS (prazo: '+d.prazo+').','Indeferido':'Pedido não aprovado.','Cancelado':'Pedido cancelado.'}[d.situacao]||'';
   $('cRes').innerHTML='<p style="margin:0 0 6px"><b>'+esc(d.protocolo)+'</b> • '+esc(d.nome)+'</p><p style="margin:0 0 6px">'+esc(d.endereco)+'</p><span class="sit" style="background:'+(COR[d.situacao]||'#eee')+'">'+esc(d.situacao)+'</span><p>'+esc(expl)+'</p>'+(d.motivo?'<p><b>Observação da Defesa Civil:</b> '+esc(d.motivo)+'</p>':'')+(d.temDeclaracao?'<button type="button" id="cBaixar">Baixar declaração (PDF)</button>':'');
   $('cRes').classList.remove('oculto');
   if(d.temDeclaracao)$('cBaixar').onclick=baixar;

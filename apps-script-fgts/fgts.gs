@@ -22,17 +22,18 @@ const FG = {
   M19_PLANILHA: 'M19 – Controle de Vistorias',
   COORD: ['Reginaldo Martins Brito de Campos', 'Secretário Municipal de Segurança e Trânsito', 'Coordenador Municipal de Proteção e Defesa Civil'],
   AZUL: '#1f2f6b', W: 493,
-  STATUS: ['Recebido', 'Em análise', 'Aguardando complemento', 'Deferido', 'Indeferido', 'Cancelado'],
-  ABERTOS: ['Recebido', 'Em análise', 'Aguardando complemento'],
+  STATUS: ['Recebido', 'Em análise', 'Aguardando vistoria', 'Aguardando complemento', 'Deferido', 'Indeferido', 'Cancelado'],
+  ABERTOS: ['Recebido', 'Em análise', 'Aguardando vistoria', 'Aguardando complemento'],
+  CAIXA_OP: ['Pedido negado pela Caixa', 'App FGTS não aceitou o endereço', 'Ainda não pediu'],
   FUNDAMENTOS: {
-    m19: 'Atendimento ou vistoria da Defesa Civil registrado no M19',
+    m19: 'Vistoria ou atendimento da Defesa Civil registrado no M19',
     lista: 'Endereço incluído na relação de áreas afetadas encaminhada à Caixa',
     provas: 'Análise dos documentos e provas de prejuízo apresentados pelo requerente'
   },
   CABEC: ['Protocolo', 'Recebido em', 'Nome', 'CPF', 'Telefone', 'E-mail', 'Logradouro', 'Número', 'Complemento',
     'Bairro/localidade', 'CEP', 'Vínculo com o imóvel', 'Danos informados', 'Protocolo M19 informado',
     'Conferência M19', 'Conferência lista de áreas', 'Provas anexadas', 'Situação', 'Fundamento',
-    'Motivo / observações', 'Analisado por', 'Data da análise', 'Declaração (PDF)', 'Pasta de provas', 'Registro (JSON)', 'Localização'],
+    'Motivo / observações', 'Analisado por', 'Data da análise', 'Declaração (PDF)', 'Pasta de provas', 'Registro (JSON)', 'Localização', 'Situação na Caixa'],
   AREAS: ['Logradouro', 'Bairro/localidade', 'Nº inicial', 'Nº final', 'CEP', 'Observação'],
   CAIXA: ['UF', 'Município', 'CEP', 'Logradouro', 'Número', 'Complemento', 'Bairro', 'Protocolo FGTS', 'Fundamento', 'Deferido em'],
   DANOS: ['Água entrou na residência', 'Perda de móveis ou eletrodomésticos', 'Destelhamento ou dano no telhado',
@@ -49,7 +50,7 @@ const FG_DECLARACAO = [
 ];
 const FGCOL = {}; FG.CABEC.forEach(function (c, i) { FGCOL[c] = i + 1; });
 const FGCOR = {
-  'Recebido': ['#e8f0fe', '#1a3d8f'], 'Em análise': ['#fff4e5', '#8a4b00'], 'Aguardando complemento': ['#fff8d6', '#7a5d00'],
+  'Recebido': ['#e8f0fe', '#1a3d8f'], 'Aguardando vistoria': ['#e0f2f1', '#00695c'], 'Em análise': ['#fff4e5', '#8a4b00'], 'Aguardando complemento': ['#fff8d6', '#7a5d00'],
   'Deferido': ['#e6f4ea', '#14652f'], 'Indeferido': ['#fdecea', '#a4161a'], 'Cancelado': ['#f5f5f5', '#555555']
 };
 
@@ -152,6 +153,8 @@ function fgPedido_(q, cfg) {
     nome: t('nome', 120), cpf: fgCpf_(d.cpf), telefone: t('telefone', 30), email: t('email', 120).toLowerCase(),
     cep: String(d.cep || '').replace(/\D/g, '').slice(0, 8), logradouro: t('logradouro'), numero: t('numero', 15),
     complemento: t('complemento', 80), bairro: t('bairro', 80), vinculo: t('vinculo', 40), resideDesde: t('resideDesde', 20),
+    caixa: FG.CAIXA_OP.indexOf(t('caixa', 60)) >= 0 ? t('caixa', 60) : '', caixaData: /^\d{4}-\d{2}-\d{2}$/.test(t('caixaData', 10)) ? t('caixaData', 10) : '',
+    caixaNum: t('caixaNum', 40), caixaMotivo: String(d.caixaMotivo || '').trim().slice(0, 500),
     atendido: t('atendido', 10), protM19: t('protM19', 20).toUpperCase(), relato: String(d.relato || '').trim().slice(0, 3000),
     danos: (Array.isArray(d.danos) ? d.danos : []).map(String).filter(function (x) { return FG.DANOS.indexOf(x) >= 0; })
   };
@@ -165,6 +168,7 @@ function fgPedido_(q, cfg) {
   r.origemLocal = r.lat != null ? (d.origemLocal === 'gps' ? 'GPS do celular' : 'Coordenadas do link') : (lk ? 'Link informado' : '');
   if (r.lat == null && !lk) throw Error('Cole o link do Google Maps do imóvel (ou use "Estou no imóvel").');
   if (!r.cpf) throw Error('CPF inválido. Confira os números.');
+  if (!r.caixa) throw Error('Informe o que aconteceu no pedido de saque na Caixa.');
   ['nome', 'telefone', 'logradouro', 'numero', 'bairro', 'vinculo'].forEach(function (k) { if (!r[k]) throw Error('Preencha todos os campos obrigatórios.'); });
   if (r.cep.length !== 8) throw Error('Informe o CEP com 8 números.');
   if (r.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email)) throw Error('E-mail inválido.');
@@ -496,7 +500,7 @@ function fgEstilo_(p, tam, neg, cor) { const t = p.editAsText(); t.setFontFamily
 /* ------------------------------ Avisos por e-mail ------------------------------ */
 function fgAvisar_(r, pasta) {
   const esc = function (v) { return String(v == null || v === '' ? '—' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  const lin = [['Protocolo', r.protocolo], ['Requerente', r.nome], ['Telefone', r.telefone], ['Endereço', fgEndereco_(r)], ['Localização', (r.origemLocal || '') + (r.lat != null ? ' ' + r.lat + ', ' + r.lon : '')], ['Vínculo', r.vinculo],
+  const lin = [['Protocolo', r.protocolo], ['Requerente', r.nome], ['Telefone', r.telefone], ['Caixa', r.caixa + (r.caixaMotivo ? ' – ' + r.caixaMotivo : '')], ['Endereço', fgEndereco_(r)], ['Localização', (r.origemLocal || '') + (r.lat != null ? ' ' + r.lat + ', ' + r.lon : '')], ['Vínculo', r.vinculo],
     ['Danos', r.danos.join('; ')], ['Protocolo M19 informado', r.protM19], ['Conferência M19', fgTxtM19_(r.m19)],
     ['Lista de áreas', fgTxtLista_(r.lista)], ['Arquivos', r.arquivos.length]];
   const html = '<div style="font-family:Arial,sans-serif;font-size:14px"><h2 style="color:#1f2f6b;margin:0 0 8px">Novo pedido – FGTS Calamidade – ' + esc(r.protocolo) + '</h2>' +
@@ -507,7 +511,8 @@ function fgAvisar_(r, pasta) {
 function fgAvisarCidadao_(r) {
   if (!r.email) return;
   const txt = {
-    'Deferido': 'Seu pedido foi DEFERIDO. A declaração segue em anexo. Use-a no App FGTS como comprovante de endereço, até ' + FG.PRAZO + '.',
+    'Deferido': 'A Defesa Civil confirmou o prejuízo no seu imóvel. Seu endereço será incluído na relação complementar de áreas afetadas enviada à Caixa. A declaração segue em anexo: guarde-a e, quando a Caixa liberar, faça novo pedido no App FGTS (prazo: ' + FG.PRAZO + ').',
+    'Aguardando vistoria': 'A Defesa Civil fará uma vistoria no seu imóvel. A equipe poderá entrar em contato pelo telefone informado.',
     'Indeferido': 'Seu pedido foi INDEFERIDO. Motivo: ' + r.motivo,
     'Aguardando complemento': 'Seu pedido precisa de complemento: ' + r.motivo + '\nEnvie pelo mesmo endereço do formulário, na aba "Consultar pedido".'
   }[r.situacao];
@@ -537,7 +542,7 @@ function fgEscreverLinha_(cfg, row, r) {
     r.bairro, r.cep, r.vinculo, (r.danos || []).join('; '), r.protM19, fgTxtM19_(r.m19), fgTxtLista_(r.lista), (r.arquivos || []).length,
     r.situacao, (r.fundamentos || []).map(function (k) { return FG.FUNDAMENTOS[k]; }).join('; '), r.motivo || '', a.nome || '',
     r.analisadoEm ? new Date(r.analisadoEm) : '', r.pdf ? 'https://drive.google.com/file/d/' + r.pdf + '/view' : '',
-    'https://drive.google.com/drive/folders/' + r.pasta, r.json ? 'https://drive.google.com/file/d/' + r.json + '/view' : '', fgMapa_(r)];
+    'https://drive.google.com/drive/folders/' + r.pasta, r.json ? 'https://drive.google.com/file/d/' + r.json + '/view' : '', fgMapa_(r), [r.caixa, r.caixaData ? r.caixaData.split('-').reverse().join('/') : '', r.caixaMotivo].filter(Boolean).join(' – ')];
   cfg.sh.getRange(row, 1, 1, vals.length).setValues([vals]);
 }
 /* Envio em partes (fotos, vídeos e PDF): o navegador manda pedaços de 4 MB que vão direto para o Drive. */
@@ -605,14 +610,16 @@ function fgRequerimento_(r, pasta, ass) {
     ['Endereço do imóvel', fgEndereco_(r)],
     ['Localização', (r.lat != null ? r.lat + ', ' + r.lon + ' (' + r.origemLocal + (r.precisao ? ', precisão de ' + r.precisao + ' m' : '') + ')' : r.origemLocal) + (fgMapa_(r) ? '\n' + fgMapa_(r) : '')],
     ['Vínculo com o imóvel', r.vinculo + (r.resideDesde ? ' – reside desde ' + r.resideDesde : '')],
+    ['Pedido na Caixa', [r.caixa, r.caixaData ? 'em ' + r.caixaData.split('-').reverse().join('/') : '', r.caixaNum ? 'nº ' + r.caixaNum : '', r.caixaMotivo].filter(Boolean).join(' – ')],
+    ['Atendido pela Defesa Civil no evento', r.atendido === 'sim' ? 'Sim' + (r.protM19 ? ' – ' + r.protM19 : '') : 'Não'],
     ['Danos informados', (r.danos || []).join('; ')], ['Relato', r.relato], ['Protocolo M19 informado', r.protM19 || '—'],
     ['Arquivos anexados', (r.arquivos || []).length + ' (' + (r.arquivos || []).filter(function (a) { return /^video/.test(a.tipo); }).length + ' vídeo(s))']];
   const html = '<html><body style="font-family:Arial;font-size:11pt;color:#111">' +
     '<table style="width:100%"><tr><td style="width:80px"><img src="' + img('Brasao_Santa_Cruz_do_Sul.png') + '" style="height:64px"></td>' +
     '<td style="text-align:center"><b>PREFEITURA MUNICIPAL DE SANTA CRUZ DO SUL</b><br><span style="font-size:9pt">Secretaria Municipal de Segurança e Trânsito – SEST<br>Coordenadoria Municipal de Proteção e Defesa Civil – COMPDEC</span></td>' +
     '<td style="width:80px;text-align:right"><img src="' + img('Logo_Defesa_Civil_Santa_Cruz_do_Sul.png') + '" style="height:64px"></td></tr></table>' +
-    '<h3 style="text-align:center;margin:14px 0 4px">REQUERIMENTO DE DECLARAÇÃO DE RESIDÊNCIA EM ÁREA AFETADA</h3>' +
-    '<p style="text-align:center;font-size:9pt;margin:0 0 10px">Saque do FGTS – modalidade calamidade – ' + esc(FG.EVENTO) + '</p>' +
+    '<h3 style="text-align:center;margin:14px 0 4px">REQUERIMENTO DE VERIFICAÇÃO DE IMÓVEL ATINGIDO</h3>' +
+    '<p style="text-align:center;font-size:9pt;margin:0 0 10px">Saque do FGTS negado – inclusão na relação complementar de áreas afetadas – ' + esc(FG.EVENTO) + '</p>' +
     '<table style="width:100%;border-collapse:collapse;font-size:10pt">' + lin.map(function (l) { return '<tr><td style="border:1px solid #bbb;padding:4px;background:#eef2f7;width:30%"><b>' + l[0] + '</b></td><td style="border:1px solid #bbb;padding:4px;white-space:pre-wrap">' + esc(l[1]) + '</td></tr>'; }).join('') + '</table>' +
     '<h4 style="margin:14px 0 4px;text-align:center">DECLARAÇÃO DE VERACIDADE E RESPONSABILIDADE</h4>' +
     '<p style="text-align:justify;font-size:10pt;margin:4px 0">Eu, <b>' + esc(r.nome) + '</b>, CPF ' + fgCpfFmt_(r.cpf) + ', DECLARO, sob as penas da lei, que:</p>' +

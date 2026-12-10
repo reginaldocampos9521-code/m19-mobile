@@ -45,7 +45,7 @@ h2{margin:0 0 8px;color:#1f2f6b;font-size:18px}h3{margin:14px 0 6px;color:#1f2f6
 </header>
 <main>
 <section class="cx">
- <div class="lin"><select id="filtro"><option value="abertos">Em aberto</option><option value="">Todos</option><option>Recebido</option><option>Em análise</option><option>Aguardando complemento</option><option>Deferido</option><option>Indeferido</option><option>Cancelado</option></select>
+ <div class="lin"><select id="filtro"><option value="abertos">Em aberto</option><option value="">Todos</option><option>Recebido</option><option>Em análise</option><option>Aguardando vistoria</option><option>Aguardando complemento</option><option>Deferido</option><option>Indeferido</option><option>Cancelado</option></select>
  <button id="atualizar" class="sec">Atualizar</button></div>
  <input id="busca" placeholder="Buscar nome, CPF, protocolo ou rua">
  <div class="cont" id="cont"></div>
@@ -61,7 +61,7 @@ let OP={nome:'',cargo:'',mat:''};
 (()=>{const p=q.get('op');if(p)try{let b=p.replace(/-/g,'+').replace(/_/g,'/');b+='='.repeat((4-b.length%4)%4);const j=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0))));OP={nome:j.n||'',cargo:j.c||'',mat:j.m||''}}catch(e){}
  if(!OP.nome)try{OP=JSON.parse(localStorage.getItem('fgtsOp')||'null')||OP}catch(e){}})();
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const COR={'Recebido':'#e8f0fe;color:#1a3d8f','Em análise':'#fff4e5;color:#8a4b00','Aguardando complemento':'#fff8d6;color:#7a5d00','Deferido':'#e6f4ea;color:#14652f','Indeferido':'#fdecea;color:#a4161a','Cancelado':'#f5f5f5;color:#555'};
+const COR={'Aguardando vistoria':'#e0f2f1;color:#00695c','Recebido':'#e8f0fe;color:#1a3d8f','Em análise':'#fff4e5;color:#8a4b00','Aguardando complemento':'#fff8d6;color:#7a5d00','Deferido':'#e6f4ea;color:#14652f','Indeferido':'#fdecea;color:#a4161a','Cancelado':'#f5f5f5;color:#555'};
 async function chamar(c){if(/COLE_AQUI/.test(URL_ENVIO))throw Error('Painel ainda não ligado ao Apps Script.');const r=await fetch(URL_ENVIO,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...c,chave:CHAVE})});const j=await r.json();if(!j.ok)throw Error(j.erro||'Falha.');return j}
 let atual='',tBusca;
 async function carregar(){
@@ -85,6 +85,7 @@ async function abrir(p,reconferir){
   '<dl><dt>Requerente</dt><dd>'+esc(r.nome)+'</dd><dt>CPF</dt><dd>'+esc(String(r.cpf).replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'))+'</dd><dt>Telefone</dt><dd>'+esc(r.telefone)+'</dd><dt>E-mail</dt><dd>'+esc(r.email||'—')+'</dd>'+
   '<dt>Endereço</dt><dd>'+esc(r.endereco)+' <a target="_blank" rel="noopener" href="https://maps.google.com/?q='+encodeURIComponent(r.logradouro+', '+r.numero+', '+r.bairro+', Santa Cruz do Sul RS')+'">buscar endereço</a></dd>'+
   '<dt>Localização</dt><dd>'+(r.mapa?'<a target="_blank" rel="noopener" href="'+esc(r.mapa)+'">📍 abrir no Google Maps</a> – '+esc(r.origemLocal||'')+(r.lat!=null?' ('+r.lat+', '+r.lon+(r.precisao?'; ±'+r.precisao+' m':'')+')':''):'não informada')+'</dd>'+
+  '<dt>Caixa</dt><dd>'+esc(r.caixa||'—')+(r.caixaData?' em '+esc(r.caixaData.split('-').reverse().join('/')):'')+(r.caixaNum?' – pedido nº '+esc(r.caixaNum):'')+(r.caixaMotivo?'\nInformado: '+esc(r.caixaMotivo):'')+'</dd>'+
   '<dt>Vínculo</dt><dd>'+esc(r.vinculo)+(r.resideDesde?' – desde '+esc(r.resideDesde):'')+'</dd><dt>Atendido?</dt><dd>'+esc(r.atendido)+(r.protM19?' – '+esc(r.protM19):'')+'</dd>'+
   '<dt>Danos</dt><dd>'+esc((r.danos||[]).join('; ')||'—')+'</dd><dt>Relato</dt><dd>'+esc(r.relato||'—')+'</dd><dt>Recebido</dt><dd>'+esc(r.recebidoEmTxt)+'</dd></dl>'+
   '<h3>Conferências automáticas <button class="sec" id="reconf" style="width:auto;min-height:30px;padding:2px 10px;font-size:13px">Conferir de novo</button></h3>'+
@@ -95,7 +96,7 @@ async function abrir(p,reconferir){
   '<h3>Decisão</h3>'+
   '<div class="lin"><label>Servidor<input id="opNome" value="'+esc(OP.nome)+'"></label><label>Matrícula<input id="opMat" value="'+esc(OP.mat)+'"></label></div>'+
   '<label>Cargo<input id="opCargo" value="'+esc(OP.cargo)+'"></label>'+
-  '<label>Nova situação<select id="sit"><option>Em análise</option><option>Aguardando complemento</option><option>Deferido</option><option>Indeferido</option><option>Cancelado</option></select></label>'+
+  '<label>Nova situação<select id="sit"><option>Em análise</option><option>Aguardando vistoria</option><option>Aguardando complemento</option><option>Deferido</option><option>Indeferido</option><option>Cancelado</option></select></label>'+
   '<div id="boxFund">'+Object.entries(j.fundamentos).map(([k,t])=>'<label class="chk"><input type="checkbox" value="'+k+'"'+((k==='m19'&&m19.length)||(k==='lista'&&dentro.length)?' checked':'')+'> '+esc(t)+'</label>').join('')+
   (m19.length>1?'<label>Protocolo M19 que fundamenta<select id="m19Usado">'+m19.map(x=>'<option>'+esc(x.protocolo)+'</option>').join('')+'</select></label>':'')+'</div>'+
   '<label>Motivo / observação <small>(aparece para o requerente se for complemento ou indeferimento)</small><textarea id="motivo">'+esc(r.motivo||'')+'</textarea></label>'+
