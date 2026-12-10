@@ -110,7 +110,8 @@ function configurarFGTS() {
     return SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(s).setBackground(FGCOR[s][0]).setFontColor(FGCOR[s][1]).setRanges([col]).build();
   }));
   sh.getRange(2, FGCOL['Recebido em'], 5000, 1).setNumberFormat('dd/MM/yyyy HH:mm');
-  sh.getRange(2, FGCOL['Data da análise'], 5000, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  sh.getRange(2, FGCOL['Data da ratificação'], 5000, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  sh.getRange(2, FGCOL['Data da avaliação'], 5000, 1).setNumberFormat('dd/MM/yyyy HH:mm');
   sh.getRange(2, FGCOL['CPF'], 5000, 1).setNumberFormat('@');
   sh.getRange(2, FGCOL['CEP'], 5000, 1).setNumberFormat('@');
   sh.getRange(1, FGCOL['Situação']).setNote('Prefira decidir pelo Painel de Análise: ao "Deferir" por lá, a declaração em PDF é gerada e o endereço entra na aba "Lista Caixa".');
@@ -412,6 +413,20 @@ function fgVerDeclaracao_(q, cfg) {
 
 function fgCsvCaixa_(q, cfg) { const f = exportarListaCaixa(); return { nome: f.getName(), csv: f.getBlob().getDataAsString(), url: f.getUrl() }; }
 
+/** Teste: gera uma declaração fictícia em 00_Modelo (não usa protocolo nem planilha) e mostra o link no registro. */
+function testarDeclaracaoFGTS() {
+  const cfg = fgCfg_();
+  const pasta = DriveApp.getFolderById(cfg.p.getProperty('FG_RAIZ')).getFoldersByName('00_Modelo').next();
+  const r = { protocolo: 'FGTS-TESTE-0000', codigo: 'TESTE', nome: 'Requerente de Teste', cpf: '52998224725', logradouro: 'Rua de Teste',
+    numero: '100', complemento: '', bairro: 'Centro', cep: '96800000', fundamentos: ['provas', 'visita'], m19Usado: '',
+    analisadoPor: { nome: 'Ratificador de Teste', cargo: 'Cargo', mat: '0' }, analisadoEm: new Date().toISOString(),
+    avaliacoes: [{ em: new Date().toISOString(), avaliador: { nome: 'Avaliador de Teste', cargo: 'Cargo', mat: '0' }, visita: 'realizada',
+      visitaData: '2026-12-10', visitaResultado: 'constatado', visitaEquipe: 'Equipe de Teste', visitaM19: '' }] };
+  const id = fgEmitir_(r, { modelo: cfg.modelo, decl: pasta });
+  const f = DriveApp.getFileById(id); f.setName('TESTE – Declaração FGTS (pode apagar).pdf');
+  Logger.log('Declaração de teste: ' + f.getUrl());
+}
+
 /** Gera o CSV da aba "Lista Caixa" na pasta 05_Lista_Caixa (para conferir e copiar para a planilha oficial da Caixa). */
 function exportarListaCaixa() {
   const cfg = fgCfg_();
@@ -542,7 +557,7 @@ function fgEmitir_(r, cfg) {
     const li = b.appendListItem(FG.FUNDAMENTOS[k] + (k === 'm19' && r.m19Usado ? ' (protocolo ' + r.m19Usado + ')' : '') + '.');
     fgEstilo_(li, 11, false); li.setGlyphType(DocumentApp.GlyphType.BULLET).setSpacingAfter(2);
   });
-  par('', 6, false, H.LEFT, 0);
+  par(' ', 6, false, H.LEFT, 0);
   par('Esta declaração atesta exclusivamente a localização do imóvel em área afetada pelo desastre e não substitui a análise da Caixa Econômica Federal quanto ao direito ao saque. O requerente declarou, sob as penas da lei (art. 299 do Código Penal), a veracidade das informações prestadas.', 10, false, H.JUSTIFY, 18);
   const meses = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const hoje = new Date(Utilities.formatDate(new Date(), 'America/Sao_Paulo', "yyyy-MM-dd'T'12:00:00"));
