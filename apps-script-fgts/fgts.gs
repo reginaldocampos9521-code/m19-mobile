@@ -32,7 +32,7 @@ const FG = {
   CABEC: ['Protocolo', 'Recebido em', 'Nome', 'CPF', 'Telefone', 'E-mail', 'Logradouro', 'Número', 'Complemento',
     'Bairro/localidade', 'CEP', 'Vínculo com o imóvel', 'Danos informados', 'Protocolo M19 informado',
     'Conferência M19', 'Conferência lista de áreas', 'Provas anexadas', 'Situação', 'Fundamento',
-    'Motivo / observações', 'Analisado por', 'Data da análise', 'Declaração (PDF)', 'Pasta de provas', 'Registro (JSON)'],
+    'Motivo / observações', 'Analisado por', 'Data da análise', 'Declaração (PDF)', 'Pasta de provas', 'Registro (JSON)', 'Localização'],
   AREAS: ['Logradouro', 'Bairro/localidade', 'Nº inicial', 'Nº final', 'CEP', 'Observação'],
   CAIXA: ['UF', 'Município', 'CEP', 'Logradouro', 'Número', 'Complemento', 'Bairro', 'Protocolo FGTS', 'Fundamento', 'Deferido em'],
   DANOS: ['Água entrou na residência', 'Perda de móveis ou eletrodomésticos', 'Destelhamento ou dano no telhado',
@@ -155,6 +155,15 @@ function fgPedido_(q, cfg) {
     atendido: t('atendido', 10), protM19: t('protM19', 20).toUpperCase(), relato: String(d.relato || '').trim().slice(0, 3000),
     danos: (Array.isArray(d.danos) ? d.danos : []).map(String).filter(function (x) { return FG.DANOS.indexOf(x) >= 0; })
   };
+  const la = Number(String(d.lat || '').replace(',', '.')), lo = Number(String(d.lon || '').replace(',', '.'));
+  if (d.lat !== '' && d.lat != null && isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la || lo)) {
+    r.lat = Math.round(la * 1e6) / 1e6; r.lon = Math.round(lo * 1e6) / 1e6; r.precisao = Math.round(Number(d.precisao) || 0) || '';
+  }
+  const lk = String(d.linkLocal || '').trim().slice(0, 500);
+  if (lk && !/^https:\/\/\S+$/i.test(lk)) throw Error('O link de localização deve começar com https://');
+  r.linkLocal = lk;
+  r.origemLocal = r.lat != null ? (d.origemLocal === 'gps' ? 'GPS do celular' : 'Coordenadas do link') : (lk ? 'Link informado' : '');
+  if (r.lat == null && !lk) throw Error('Cole o link do Google Maps do imóvel (ou use "Estou no imóvel").');
   if (!r.cpf) throw Error('CPF inválido. Confira os números.');
   ['nome', 'telefone', 'logradouro', 'numero', 'bairro', 'vinculo'].forEach(function (k) { if (!r[k]) throw Error('Preencha todos os campos obrigatórios.'); });
   if (r.cep.length !== 8) throw Error('Informe o CEP com 8 números.');
@@ -284,7 +293,7 @@ function fgAbrir_(q, cfg) {
     return o;
   });
   const c = JSON.parse(JSON.stringify(r)); delete c.arquivos;
-  c.recebidoEmTxt = fgDh_(r.recebidoEm); c.endereco = fgEndereco_(r);
+  c.recebidoEmTxt = fgDh_(r.recebidoEm); c.endereco = fgEndereco_(r); c.mapa = fgMapa_(r);
   if (r.assinatura) try { c.assinaturaDados = 'data:image/png;base64,' + Utilities.base64Encode(DriveApp.getFileById(r.assinatura).getBlob().getBytes()); } catch (x) { }
   if (r.requerimento) c.requerimentoUrl = 'https://drive.google.com/file/d/' + r.requerimento + '/view';
   return { dados: c, arquivos: arqs, fundamentos: FG.FUNDAMENTOS, pasta: 'https://drive.google.com/drive/folders/' + r.pasta };
@@ -487,12 +496,12 @@ function fgEstilo_(p, tam, neg, cor) { const t = p.editAsText(); t.setFontFamily
 /* ------------------------------ Avisos por e-mail ------------------------------ */
 function fgAvisar_(r, pasta) {
   const esc = function (v) { return String(v == null || v === '' ? '—' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  const lin = [['Protocolo', r.protocolo], ['Requerente', r.nome], ['Telefone', r.telefone], ['Endereço', fgEndereco_(r)], ['Vínculo', r.vinculo],
+  const lin = [['Protocolo', r.protocolo], ['Requerente', r.nome], ['Telefone', r.telefone], ['Endereço', fgEndereco_(r)], ['Localização', (r.origemLocal || '') + (r.lat != null ? ' ' + r.lat + ', ' + r.lon : '')], ['Vínculo', r.vinculo],
     ['Danos', r.danos.join('; ')], ['Protocolo M19 informado', r.protM19], ['Conferência M19', fgTxtM19_(r.m19)],
     ['Lista de áreas', fgTxtLista_(r.lista)], ['Arquivos', r.arquivos.length]];
   const html = '<div style="font-family:Arial,sans-serif;font-size:14px"><h2 style="color:#1f2f6b;margin:0 0 8px">Novo pedido – FGTS Calamidade – ' + esc(r.protocolo) + '</h2>' +
     '<table style="border-collapse:collapse">' + lin.map(function (l) { return '<tr><td style="padding:5px 9px;background:#edf2f6;font-weight:bold;border:1px solid #ccc">' + l[0] + '</td><td style="padding:5px 9px;border:1px solid #ccc">' + esc(l[1]) + '</td></tr>'; }).join('') +
-    '</table><p><a href="' + pasta.getUrl() + '">Provas no Drive</a></p><p style="font-size:12px;color:#666">Analise pelo Painel de Análise do FGTS. CPF omitido neste aviso (LGPD).</p></div>';
+    '</table><p>' + (fgMapa_(r) ? '<a href="' + esc(fgMapa_(r)) + '">Abrir local no mapa</a> · ' : '') + '<a href="' + pasta.getUrl() + '">Provas no Drive</a></p><p style="font-size:12px;color:#666">Analise pelo Painel de Análise do FGTS. CPF omitido neste aviso (LGPD).</p></div>';
   MailApp.sendEmail(FG.EMAIL_AVISO, 'FGTS Calamidade – ' + r.protocolo + ' – ' + r.bairro, 'Novo pedido ' + r.protocolo, { htmlBody: html, name: 'FGTS Calamidade – Defesa Civil SCS' });
 }
 function fgAvisarCidadao_(r) {
@@ -528,7 +537,7 @@ function fgEscreverLinha_(cfg, row, r) {
     r.bairro, r.cep, r.vinculo, (r.danos || []).join('; '), r.protM19, fgTxtM19_(r.m19), fgTxtLista_(r.lista), (r.arquivos || []).length,
     r.situacao, (r.fundamentos || []).map(function (k) { return FG.FUNDAMENTOS[k]; }).join('; '), r.motivo || '', a.nome || '',
     r.analisadoEm ? new Date(r.analisadoEm) : '', r.pdf ? 'https://drive.google.com/file/d/' + r.pdf + '/view' : '',
-    'https://drive.google.com/drive/folders/' + r.pasta, r.json ? 'https://drive.google.com/file/d/' + r.json + '/view' : ''];
+    'https://drive.google.com/drive/folders/' + r.pasta, r.json ? 'https://drive.google.com/file/d/' + r.json + '/view' : '', fgMapa_(r)];
   cfg.sh.getRange(row, 1, 1, vals.length).setValues([vals]);
 }
 /* Envio em partes (fotos, vídeos e PDF): o navegador manda pedaços de 4 MB que vão direto para o Drive. */
@@ -593,7 +602,9 @@ function fgRequerimento_(r, pasta, ass) {
   const esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   const img = function (arq) { try { return 'data:image/png;base64,' + Utilities.base64Encode(UrlFetchApp.fetch(FG.LOGOS + arq).getBlob().getBytes()); } catch (e) { return ''; } };
   const lin = [['Protocolo', r.protocolo], ['Recebido em', fgDh_(r.recebidoEm)], ['Nome', r.nome], ['CPF', fgCpfFmt_(r.cpf)], ['Telefone', r.telefone], ['E-mail', r.email],
-    ['Endereço do imóvel', fgEndereco_(r)], ['Vínculo com o imóvel', r.vinculo + (r.resideDesde ? ' – reside desde ' + r.resideDesde : '')],
+    ['Endereço do imóvel', fgEndereco_(r)],
+    ['Localização', (r.lat != null ? r.lat + ', ' + r.lon + ' (' + r.origemLocal + (r.precisao ? ', precisão de ' + r.precisao + ' m' : '') + ')' : r.origemLocal) + (fgMapa_(r) ? '\n' + fgMapa_(r) : '')],
+    ['Vínculo com o imóvel', r.vinculo + (r.resideDesde ? ' – reside desde ' + r.resideDesde : '')],
     ['Danos informados', (r.danos || []).join('; ')], ['Relato', r.relato], ['Protocolo M19 informado', r.protM19 || '—'],
     ['Arquivos anexados', (r.arquivos || []).length + ' (' + (r.arquivos || []).filter(function (a) { return /^video/.test(a.tipo); }).length + ' vídeo(s))']];
   const html = '<html><body style="font-family:Arial;font-size:11pt;color:#111">' +
@@ -645,6 +656,7 @@ function fgCpf_(c) {
 function fgCpfFmt_(c) { return String(c).replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'); }
 function fgNorm_(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
 function fgRua_(s) { return fgNorm_(s).replace(/^(rua|r|avenida|av|travessa|tv|estrada|est|rodovia|rod|beco|alameda|al|linha|praca|pc)\s+/, '').replace(/\b(de|da|do|das|dos)\b/g, ' ').replace(/\s+/g, ' ').trim(); }
+function fgMapa_(r) { return r.linkLocal || (r.lat != null ? 'https://maps.google.com/?q=' + r.lat + ',' + r.lon : ''); }
 function fgEndereco_(r) { return r.logradouro + ', ' + r.numero + (r.complemento ? ', ' + r.complemento : '') + ' – ' + r.bairro + ' – CEP ' + r.cep; }
 function fgTxtM19_(m) { if (!m || !m.length) return 'Sem registro'; if (m[0].erro) return m[0].erro; return m.map(function (x) { return x.protocolo + ' (' + x.motivo + ', ' + x.situacao + ')'; }).join('; '); }
 function fgTxtLista_(l) { if (!l || !l.length) return 'Fora da lista'; return l.some(function (x) { return x.dentro; }) ? 'Na lista: ' + l.filter(function (x) { return x.dentro; })[0].trecho : 'Mesma rua, fora do trecho'; }

@@ -40,7 +40,7 @@ legend{font-weight:700;padding:0 4px;color:#1f2f6b}
 .arq button{width:auto;min-height:34px;padding:4px 10px;background:#fff;color:#a4161a;border:1px solid #a4161a;margin:0;font-size:13px}
 .decl{background:#f6f7fb;border:1px solid #c9d1e6;border-radius:8px;padding:10px 12px;font-size:14px}
 .decl h3{margin:0 0 6px;font-size:15px;color:#1f2f6b;text-align:center}
-.decl ol{margin:6px 0;padding-left:22px}.decl li{margin:4px 0;text-align:justify}
+.decl ol{margin:6px 0;padding-left:22px}.decl li{margin:4px 0}
 .ass{position:relative;height:190px;margin-top:6px;border:2px dashed #8a99ab;border-radius:8px;background:#fff;touch-action:none}
 .ass canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .ass span{position:absolute;left:12px;right:12px;bottom:34px;border-top:1px solid #aab9c8;pointer-events:none}
@@ -79,6 +79,18 @@ legend{font-weight:700;padding:0 4px;color:#1f2f6b}
 <label>Rua / logradouro<input name="logradouro" required></label>
 <label>Complemento<input name="complemento" placeholder="Casa 2, apto 101, fundos…"></label>
 <label>Bairro ou localidade<input name="bairro" required></label>
+<div class="loc">
+<p style="font-weight:600;margin:12px 0 4px">Link do Google Maps do imóvel</p>
+<p class="nota" style="margin:0 0 6px">No Google Maps, toque no imóvel, depois em <b>Compartilhar → Copiar link</b> e cole aqui. Se você estiver no imóvel, pode usar o botão de localização.</p>
+<label style="margin:6px 0">Link do Google Maps<input name="linkLocal" id="linkLocal" inputmode="url" placeholder="https://maps.app.goo.gl/…"></label>
+<div class="botoes" style="grid-template-columns:1fr 1fr">
+<button type="button" class="sec" id="abrirMaps">🗺️ Abrir o Google Maps</button>
+<button type="button" class="sec" id="gps">📍 Estou no imóvel</button>
+</div>
+<p class="nota" id="gpsStatus"></p>
+<input type="hidden" name="lat"><input type="hidden" name="lon"><input type="hidden" name="precisao"><input type="hidden" name="origemLocal">
+<button type="button" class="sec" id="verMapa" style="min-height:38px">Conferir no mapa</button>
+</div>
 <div class="duas"><label>Você é<select name="vinculo" required><option value="">Selecione</option><option>Proprietário(a)</option><option>Inquilino(a)</option><option>Mora em imóvel cedido</option><option>Familiar do responsável</option><option>Outro</option></select></label>
 <label>Mora lá desde<input name="resideDesde" placeholder="Ex.: 2019"></label></div>
 </fieldset>
@@ -184,6 +196,26 @@ form.elements.cep.addEventListener('input',async()=>{const e=form.elements.cep;c
  if(j.localidade&&j.localidade!=='Santa Cruz do Sul')msg(estado,'Atenção: este CEP é de '+j.localidade+'. O pedido vale só para imóveis em Santa Cruz do Sul.','erro')}catch(x){}});
 form.querySelectorAll('[name=atendido]').forEach(r=>r.onchange=()=>$('boxM19').classList.toggle('oculto',form.elements.atendido.value!=='sim'));
 
+/* localização (link do Google Maps ou GPS) */
+const fe=form.elements,gpsBtn=$('gps'),gpsSt=$('gpsStatus'),lk=$('linkLocal');
+function coordsDoLink(u){const m=String(u).match(/[@=,\/](-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})/)||String(u).match(/^\s*(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})\s*$/);return m?[m[1],m[2]]:null}
+function limparCoords(){fe.lat.value='';fe.lon.value='';fe.precisao.value='';fe.origemLocal.value=''}
+function st(t,c){gpsSt.textContent=t;gpsSt.className='nota '+(c||'')}
+lk.addEventListener('input',()=>{const v=lk.value.trim(),u=(v.match(/https:\/\/\S+/i)||[''])[0];if(u&&u!==v)lk.value=u; // tira o texto que vem junto ao compartilhar
+ const c=coordsDoLink(lk.value);limparCoords();if(c){fe.lat.value=c[0];fe.lon.value=c[1];fe.origemLocal.value='link';if(!/^https?:/i.test(lk.value))lk.value='https://maps.google.com/?q='+c[0]+','+c[1]}
+ st(/^https:\/\/\S+$/i.test(lk.value)?(/google|goo\.gl/i.test(lk.value)?'Link recebido. Toque em "Conferir no mapa" para ver se é o imóvel certo.':'Este link não parece ser do Google Maps. Confira.'):'', /google|goo\.gl/i.test(lk.value)?'ok':'erro')});
+$('abrirMaps').onclick=()=>{const q=[fe.logradouro.value,fe.numero.value,fe.bairro.value].filter(Boolean).join(', ');window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((q?q+', ':'')+'Santa Cruz do Sul RS'),'_blank','noopener');st('Achou o imóvel? Toque em Compartilhar → Copiar link e volte aqui para colar.')};
+gpsBtn.onclick=()=>{
+ const falha=()=>{gpsBtn.disabled=false;st('Não foi possível pegar a localização. Ligue o GPS e permita o acesso, ou cole o link do Google Maps.','erro')};
+ if(!navigator.geolocation)return falha();
+ gpsBtn.disabled=true;st('Buscando a localização…');
+ try{navigator.geolocation.getCurrentPosition(({coords})=>{
+  fe.lat.value=coords.latitude.toFixed(6);fe.lon.value=coords.longitude.toFixed(6);fe.precisao.value=Math.round(coords.accuracy);fe.origemLocal.value='gps';
+  lk.value='https://maps.google.com/?q='+fe.lat.value+','+fe.lon.value;gpsBtn.disabled=false;
+  st('Localização do imóvel capturada (precisão de cerca de '+Math.round(coords.accuracy)+' m). Confira no mapa.','ok');
+ },falha,{enableHighAccuracy:true,timeout:15000,maximumAge:0})}catch(e){falha()}};
+$('verMapa').onclick=()=>{const u=lk.value.trim();if(/^https:\/\//i.test(u))window.open(u,'_blank','noopener');else st('Cole o link do Google Maps ou use "Estou no imóvel" primeiro.','erro')};
+
 /* arquivos */
 document.querySelectorAll('[data-abre]').forEach(b=>b.onclick=()=>$(b.dataset.abre).click());
 document.querySelectorAll('input[type=file]').forEach(inp=>inp.onchange=async()=>{
@@ -238,6 +270,7 @@ form.onsubmit=async ev=>{
  const falta=[...form.querySelectorAll('[required]')].find(el=>!el.value.trim());
  if(falta){msg(estado,'Preencha os campos obrigatórios.','erro');falta.focus();return}
  if(form.elements.cpf.value.replace(/\D/g,'').length!==11){msg(estado,'Confira o CPF.','erro');form.elements.cpf.focus();return}
+ if(!/^https:\/\/\S+$/i.test(lk.value.trim())){msg(estado,'Cole o link do Google Maps do imóvel (ou use "Estou no imóvel").','erro');lk.focus();return}
  const danos=[...form.querySelectorAll('[name=danos]:checked')].map(i=>i.value);
  if(!danos.length&&!form.elements.relato.value.trim()){msg(estado,'Marque ou descreva os danos sofridos.','erro');return}
  if(!listas.lista.length){msg(estado,'Anexe ao menos uma foto, vídeo ou documento.','erro');return}
@@ -251,7 +284,7 @@ form.onsubmit=async ev=>{
   const fd=Object.fromEntries(new FormData(form));
   const j=await chamar({acao:'pedido',dados:{...fd,danos,id:envio,declaro:'sim',assinatura:assDados(),arquivos:itens.map(x=>({token:x.token,cat:x.cat==='documento'?'documento':(x.video?'video-local':'foto-local')}))}});
   if(j.repetido&&j.aviso){msg(estado,j.aviso,'erro');return}
-  form.reset();listas.lista.forEach(x=>x.el.remove());listas.lista=[];assTam();envio=crypto.randomUUID();$('declNome').textContent='[seu nome]';$('declCpf').textContent='[seu CPF]';
+  form.reset();limparCoords();st('');listas.lista.forEach(x=>x.el.remove());listas.lista=[];assTam();envio=crypto.randomUUID();$('declNome').textContent='[seu nome]';$('declCpf').textContent='[seu CPF]';
   msg(estado,'Pedido recebido! Protocolo: '+j.protocolo+'. Anote ou tire um print. Consulte a situação na aba "Consultar pedido" com o protocolo e o CPF.','ok');
  }catch(e){msg(estado,(e&&e.message&&e.message!=='Failed to fetch')?e.message:'Falha no envio. Verifique a internet e tente de novo, sem fechar esta página (os arquivos já enviados não precisam subir de novo).','erro')}
  finally{botao.disabled=false;estado.scrollIntoView({block:'center'})}
