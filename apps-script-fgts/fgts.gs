@@ -80,7 +80,11 @@ function configurarFGTS() {
   p.setProperty('FG_CAIXA', sub('05_Lista_Caixa').getId());
   p.setProperty('FG_TEMP', sub('99_Envios_em_andamento').getId());
   const mod = sub('00_Modelo');
-  if (!p.getProperty('FG_MODELO')) p.setProperty('FG_MODELO', fgCriarModelo_(mod));
+  if (!p.getProperty('FG_MODELO')) {
+    const velhos = mod.getFilesByName('FGTS – Modelo da Declaração (não apagar)');
+    while (velhos.hasNext()) velhos.next().setTrashed(true);   // sobra de execução interrompida
+    p.setProperty('FG_MODELO', fgCriarModelo_(mod));
+  }
   if (!p.getProperty('FG_CHAVE')) p.setProperty('FG_CHAVE', fgHex_(24));
 
   let ss;
@@ -506,8 +510,10 @@ function fgCriarModelo_(pasta) {
   [l1, l2, l3].forEach(function (p, i) { p.setAlignment(DocumentApp.HorizontalAlignment.CENTER).setSpacingAfter(0).setSpacingBefore(0); fgEstilo_(p, i ? 9 : 10.5, !i); });
   h.getChild(0).asParagraph().editAsText().setFontSize(1);
   const f = doc.addFooter();
-  fgEstilo_(f.getChild(0).asParagraph().setText('SEST – Parque da Oktoberfest, Rua Galvão Costa, 755 – Centro, Santa Cruz do Sul/RS · {{RODAPE}}')
-    .setAlignment(DocumentApp.HorizontalAlignment.CENTER), 7.5, false, '#444444');
+  const fp = f.getChild(0).asParagraph();
+  fp.setText('SEST – Parque da Oktoberfest, Rua Galvão Costa, 755 – Centro, Santa Cruz do Sul/RS · {{RODAPE}}');
+  fp.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+  fgEstilo_(fp, 7.5, false, '#444444');
   body.getChild(0).asParagraph().setText('Modelo do FGTS Calamidade. Não edite este documento.');
   doc.saveAndClose();
   return doc.getId();
