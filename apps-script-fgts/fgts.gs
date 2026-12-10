@@ -430,6 +430,26 @@ function testarDeclaracaoFGTS() {
   Logger.log('Declaração de teste: ' + f.getUrl());
 }
 
+/** Apaga um pedido de TESTE: linha da planilha, registro, pasta de provas, declaração e linha da Lista Caixa (vão para a lixeira do Drive).
+ *  Se for o último protocolo do ano, a numeração volta um número. Ex.: excluirTesteFGTS('FGTS-2026-0001') */
+function excluirTesteFGTS(protocolo) {
+  const cfg = fgCfg_(), prot = fgProt_(protocolo);
+  if (!prot) throw Error('Informe o protocolo, ex.: FGTS-2026-0001');
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const a = fgLer_(cfg, prot); if (!a) throw Error('Protocolo ' + prot + ' não encontrado.');
+    const r = a.r, lixo = [];
+    [r.json, r.pdf].forEach(function (id) { if (id) try { DriveApp.getFileById(id).setTrashed(true); lixo.push(id); } catch (x) { } });
+    if (r.pasta) try { DriveApp.getFolderById(r.pasta).setTrashed(true); lixo.push('pasta'); } catch (x) { }
+    fgRemoverCaixa_(r, cfg);
+    cfg.sh.deleteRow(a.row);
+    const ano = prot.slice(5, 9), n = Number(prot.slice(-4)), k = 'FG_SEQ_' + ano;
+    if (Number(cfg.p.getProperty(k)) === n) cfg.p.setProperty(k, String(n - 1));
+    Logger.log('Teste ' + prot + ' excluído (' + lixo.length + ' itens na lixeira). Próximo protocolo: FGTS-' + ano + '-' + ('0000' + (Number(cfg.p.getProperty(k)) + 1)).slice(-4));
+  } finally { lock.releaseLock(); }
+}
+function excluirTesteFGTS_0001() { excluirTesteFGTS('FGTS-2026-0001'); }
+
 /** Gera o CSV da aba "Lista Caixa" na pasta 05_Lista_Caixa (para conferir e copiar para a planilha oficial da Caixa). */
 function exportarListaCaixa() {
   const cfg = fgCfg_();
