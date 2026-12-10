@@ -196,6 +196,8 @@ function lerMeus(){try{return JSON.parse(localStorage.getItem('m19_vistoriador')
 function preencherMeus(){const m=lerMeus();if(!m)return;MEUS.forEach(k=>{if(m[k])form.elements[k].value=m[k]});document.getElementById('lembrete').style.display='block'}
 function guardarMeus(d){try{localStorage.setItem('m19_vistoriador',JSON.stringify({technician:d.technician,inspectorRole:d.inspectorRole,inspectorRegistration:d.inspectorRegistration}))}catch(e){}}
 document.getElementById('esquecer').onclick=ev=>{ev.preventDefault();try{localStorage.removeItem('m19_vistoriador')}catch(e){}MEUS.forEach(k=>form.elements[k].value='');document.getElementById('lembrete').style.display='none';form.elements.technician.focus()};
+// Link pessoal do operador: ?op=<base64url de {"n":nome,"c":cargo,"m":matricula}>
+(function(){const p=new URLSearchParams(location.search).get('op');if(!p)return;try{let b=p.replace(/-/g,'+').replace(/_/g,'/');b+='='.repeat((4-b.length%4)%4);const j=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0))));const d={technician:String(j.n||'').trim().slice(0,120),inspectorRole:String(j.c||'').trim().slice(0,120),inspectorRegistration:String(j.m||'').trim().slice(0,40)};if(d.technician&&d.inspectorRole&&d.inspectorRegistration)guardarMeus(d)}catch(e){}})();
 preencherMeus();
 function lerMats(){return[...mats.querySelectorAll('.mat')].map(d=>{const g=k=>d.querySelector('[data-k='+k+']').value.trim();return{item:g('item'),qty:Number(g('qty').replace(',','.')),unit:g('unit'),detail:g('detail')}}).filter(m=>m.item&&m.qty)}
 function msg(t,c){estado.textContent=t;estado.className=c||''}
