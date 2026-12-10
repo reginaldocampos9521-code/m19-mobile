@@ -543,7 +543,6 @@ function fgEmitir_(r, cfg) {
   const par = function (txt, tam, neg, al, depois) {
     const p = b.appendParagraph(txt); fgEstilo_(p, tam || 11, !!neg); p.setAlignment(al || H.JUSTIFY).setSpacingAfter(depois == null ? 8 : depois).setLineSpacing(1.25); return p;
   };
-  b.getChild(0).asParagraph().setText('');
   par('DECLARAÇÃO DE RESIDÊNCIA EM ÁREA AFETADA', 14, true, H.CENTER, 2);
   par('Saque do FGTS – modalidade calamidade (Lei nº 8.036/1990, art. 20, XVI; Decreto nº 5.113/2004)', 9.5, false, H.CENTER, 18);
   const comp = r.complemento ? ', ' + r.complemento : '';
@@ -574,6 +573,8 @@ function fgEmitir_(r, cfg) {
       .editAsText().setForegroundColor('#444444');
   });
   if (vis) par('Visita técnica: ' + fgTxtVisita_(vis).replace(/^visita técnica /, '') + '.', 8.5, false, H.LEFT, 0).editAsText().setForegroundColor('#444444');
+  const p0 = b.getChild(0);   // parágrafo vazio que sobra do clear()
+  if (b.getNumChildren() > 1 && p0.getType() === DocumentApp.ElementType.PARAGRAPH && !p0.asParagraph().getText()) p0.removeFromParent();
   doc.saveAndClose();
   const pdf = cfg.decl.createFile(copia.getAs(MimeType.PDF).setName('Declaracao_FGTS_' + r.protocolo + '.pdf'));
   copia.setTrashed(true);
