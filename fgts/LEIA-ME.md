@@ -6,7 +6,7 @@ O sistema tem três partes:
 
 | Parte | Arquivo | Quem usa |
 |---|---|---|
-| Formulário do cidadão | `fgts/index.html` → `…/m19-mobile/fgts/` | Público (link aberto, sem chave) |
+| Formulário do cidadão | `index.html` → `https://defesacivil-scs.github.io/fgts/` | Público (link aberto, sem chave) |
 | Painel de análise | `fgts/painel.html?chave=…&op=…` | Servidores da Defesa Civil |
 | Servidor (Apps Script) | `apps-script-fgts/fgts.gs` | Projeto Apps Script **próprio**, separado do M19 |
 
