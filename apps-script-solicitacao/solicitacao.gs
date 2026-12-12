@@ -25,6 +25,21 @@ const SO = {
     'Rachadura, parede ou muro com risco', 'Deslizamento de terra', 'Granizo', 'Outro']
 };
 const SOCOL = {}; SO.CABEC.forEach(function (c, i) { SOCOL[c] = i + 1; });
+/* Registros de danos de EVENTOS PASSADOS (base para o S2ID e para pedir reparos a outros órgãos). */
+const RG = {
+  ABA: 'Registros – eventos passados',
+  EVENTOS: ['Vendaval – 06/12/2026', 'Evento climático – 21/09/2026', 'Enchente de abril/maio de 2024', 'Outro evento (informar a data)', 'Problema antigo ou que se repete a cada chuva'],
+  SITUACOES: ['Novo', 'Em análise', 'Vistoria necessária', 'Validado – usar no S2ID', 'Encaminhado a outro órgão', 'Resolvido', 'Duplicado', 'Não procede'],
+  DANOS: {
+    'Imóvel': ['Água entrou no imóvel', 'Destelhamento ou telhado danificado', 'Rachadura, parede ou muro danificado', 'Perda de móveis ou eletrodomésticos', 'Família ficou desalojada ou desabrigada'],
+    'Via pública e drenagem': ['Bueiro ou boca de lobo entupido ou quebrado', 'Córrego ou arroio assoreado, com lixo ou erosão nas margens', 'Rua ou estrada danificada (buraco, erosão, cratera)', 'Ponte, pontilhão ou passagem danificada', 'Muro de contenção, barranco ou talude com risco', 'Árvore caída ainda não removida', 'Rede elétrica ou iluminação pública danificada'],
+    'Área rural': ['Perda de lavoura', 'Perda de animais', 'Estrada vicinal danificada', 'Galpão, estufa ou benfeitoria danificada']
+  },
+  CABEC: ['Protocolo', 'Recebido em', 'Evento', 'Data informada do evento', 'Situação', 'Categorias', 'Nome', 'Telefone / WhatsApp', 'CPF', 'Endereço', 'Bairro / localidade',
+    'Ponto de referência', 'Localização (mapa)', 'Danos informados', 'Situação do reparo', 'Ainda há risco', 'Famílias afetadas', 'Prejuízo estimado (R$)', 'Relato',
+    'Fotos', 'Vídeos', 'Pasta dos arquivos', 'Encaminhado para', 'Documento de encaminhamento', 'Usado no S2ID (registro nº)', 'Protocolo M19', 'Observações da equipe']
+};
+const RGCOL = {}; RG.CABEC.forEach(function (c, i) { RGCOL[c] = i + 1; });
 
 function configurarSolicitacoes() {
   const p = PropertiesService.getScriptProperties();
@@ -60,12 +75,36 @@ function soCfg_() {
   const ss = SpreadsheetApp.openById(p.getProperty('SO_PLANILHA'));
   return { p: p, ss: ss, sh: ss.getSheetByName('Solicitações'), arq: DriveApp.getFolderById(p.getProperty('SO_ARQ')), temp: DriveApp.getFolderById(p.getProperty('SO_TEMP')) };
 }
+/* Aba e pasta dos registros de eventos passados: criadas na primeira vez que alguém usa. */
+function rgCfg_(cfg) {
+  let sh = cfg.ss.getSheetByName(RG.ABA);
+  if (!sh) {
+    sh = cfg.ss.insertSheet(RG.ABA);
+    sh.getRange(1, 1, 1, RG.CABEC.length).setValues([RG.CABEC]).setFontWeight('bold').setBackground('#1f2f6b').setFontColor('#ffffff').setWrap(true);
+    sh.setFrozenRows(1); sh.setFrozenColumns(1);
+    sh.getRange(2, RGCOL['Situação'], 3000, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(RG.SITUACOES, true).build());
+    sh.getRange(2, RGCOL['Recebido em'], 3000, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+    [['Protocolo', 120], ['Evento', 200], ['Nome', 200], ['Endereço', 240], ['Danos informados', 300], ['Relato', 320], ['Observações da equipe', 240]]
+      .forEach(function (c) { sh.setColumnWidth(RGCOL[c[0]], c[1]); });
+    const cores = [['Novo', '#fdecea', '#a4161a'], ['Em análise', '#fff4e5', '#8a4b00'], ['Vistoria necessária', '#e0f2f1', '#00695c'], ['Validado – usar no S2ID', '#e6f4ea', '#14652f'],
+      ['Encaminhado a outro órgão', '#ede7f6', '#4527a0'], ['Resolvido', '#f5f5f5', '#555555'], ['Duplicado', '#f5f5f5', '#555555'], ['Não procede', '#f5f5f5', '#555555']];
+    sh.setConditionalFormatRules(cores.map(function (r) { return SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(r[0]).setBackground(r[1]).setFontColor(r[2]).setRanges([sh.getRange(2, RGCOL['Situação'], 3000, 1)]).build(); }));
+  }
+  let pasta;
+  try { pasta = DriveApp.getFolderById(cfg.p.getProperty('RG_ARQ')); } catch (e) { pasta = null; }
+  if (!pasta) {
+    const raiz = DriveApp.getFolderById(cfg.p.getProperty('SO_RAIZ')), it = raiz.getFoldersByName('02_Registros_eventos_passados');
+    pasta = it.hasNext() ? it.next() : raiz.createFolder('02_Registros_eventos_passados');
+    cfg.p.setProperty('RG_ARQ', pasta.getId());
+  }
+  return { sh: sh, pasta: pasta };
+}
 
 function doGet() { return soJson_({ ok: true, servico: 'Solicitações – Defesa Civil SCS', evento: SO.EVENTO }); }
 function doPost(e) {
   try {
     const q = JSON.parse(e.postData.contents || '{}');
-    const acoes = { textos: soTextos_, enviar: soEnviar_, upIni: soUpIni_, upParte: soUpParte_, consulta: soConsulta_ };
+    const acoes = { textos: soTextos_, enviar: soEnviar_, registrar: rgRegistrar_, upIni: soUpIni_, upParte: soUpParte_, consulta: soConsulta_ };
     if (!acoes[q.acao]) throw Error('Ação desconhecida.');
     return soJson_(Object.assign({ ok: true }, acoes[q.acao](q, q.acao === 'textos' ? null : soCfg_())));
   } catch (err) {
@@ -74,7 +113,7 @@ function doPost(e) {
   }
 }
 function soJson_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-function soTextos_() { return { evento: SO.EVENTO, problemas: SO.PROBLEMAS, maxArquivos: SO.MAX_ARQ }; }
+function soTextos_() { return { evento: SO.EVENTO, problemas: SO.PROBLEMAS, maxArquivos: SO.MAX_ARQ, eventosPassados: RG.EVENTOS, danosPassados: RG.DANOS }; }
 
 /* 1º passo: grava a solicitação e devolve o protocolo. Os arquivos vêm depois, um a um. */
 function soEnviar_(q, cfg) {
@@ -112,7 +151,7 @@ function soEnviar_(q, cfg) {
     SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
   segredo = Utilities.getUuid();
-  cache.put('SO_PROT_' + segredo, JSON.stringify({ prot: prot, pasta: pasta.getId(), n: 0 }), 21600);
+  cache.put('SO_PROT_' + segredo, JSON.stringify({ prot: prot, pasta: pasta.getId(), n: 0, aba: 'SO' }), 21600);
   const resp = { protocolo: prot, segredo: segredo };
   cache.put(kTel, JSON.stringify(resp), 120);
   try {
@@ -123,6 +162,49 @@ function soEnviar_(q, cfg) {
   } catch (e) { console.warn('E-mail não enviado: ' + e); }
   return resp;
 }
+
+/* Registro de dano de evento passado. Mesma lógica: grava e devolve o protocolo; os arquivos vêm depois. */
+function rgRegistrar_(q, cfg) {
+  const t = function (v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n); };
+  const todos = [].concat.apply([], Object.keys(RG.DANOS).map(function (k) { return RG.DANOS[k]; }));
+  const r = {
+    evento: t(q.evento, 120), dataEvento: t(q.dataEvento, 40), nome: t(q.nome, 120), telefone: t(q.telefone, 30), cpf: String(q.cpf || '').replace(/\D/g, '').slice(0, 14),
+    endereco: t(q.endereco, 200), numero: t(q.numero, 20), bairro: t(q.bairro, 120), referencia: t(q.referencia, 200),
+    danos: (Array.isArray(q.danos) ? q.danos : []).map(function (x) { return t(x, 120); }).filter(function (x) { return todos.indexOf(x) >= 0; }),
+    outro: t(q.outro, 150), reparo: t(q.reparo, 40), risco: q.risco === 'sim' ? 'Sim' : 'Não', familias: Math.max(0, Math.min(9999, parseInt(q.familias, 10) || 0)),
+    prejuizo: t(q.prejuizo, 30), relato: String(q.relato || '').trim().slice(0, 3000), lat: Number(q.lat), lon: Number(q.lon)
+  };
+  if (RG.EVENTOS.indexOf(r.evento) < 0) throw Error('Escolha o evento.');
+  if (!r.dataEvento) throw Error('Informe a data do evento.');
+  if (!r.nome || r.nome.length < 3) throw Error('Informe o nome completo.');
+  if (r.telefone.replace(/\D/g, '').length < 10) throw Error('Informe o telefone com DDD.');
+  if (!r.endereco || !r.bairro) throw Error('Informe o endereço e o bairro.');
+  if (!r.danos.length && !r.outro) throw Error('Marque pelo menos um dano.');
+  if (!q.aceite) throw Error('É preciso confirmar a declaração no fim do formulário.');
+  const temGps = isFinite(r.lat) && isFinite(r.lon) && Math.abs(r.lat) <= 90 && Math.abs(r.lon) <= 180 && (r.lat || r.lon);
+  const mapa = temGps ? 'https://maps.google.com/?q=' + r.lat + ',' + r.lon : '';
+  const cats = Object.keys(RG.DANOS).filter(function (k) { return RG.DANOS[k].some(function (d) { return r.danos.indexOf(d) >= 0; }); });
+  const cache = CacheService.getScriptCache(), kTel = 'RG_TEL_' + r.telefone.replace(/\D/g, '') + '_' + fgHash_(r.endereco + r.evento);
+  const ant = cache.get(kTel); if (ant) return JSON.parse(ant);
+  const rg = rgCfg_(cfg);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  let prot, pasta;
+  try {
+    const ano = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy'), k = 'RG_SEQ_' + ano, n = Number(cfg.p.getProperty(k) || 0) + 1;
+    cfg.p.setProperty(k, String(n)); prot = 'REG-' + ano + '-' + ('0000' + n).slice(-4);
+    pasta = rg.pasta.createFolder(prot + ' – ' + r.endereco + (r.numero ? ', ' + r.numero : '') + ' – ' + r.bairro);
+    rg.sh.appendRow([prot, new Date(), r.evento, r.dataEvento, 'Novo', cats.join('; ') || 'Outro', r.nome, r.telefone, r.cpf ? soCpfFmt_(r.cpf) : '',
+      r.endereco + (r.numero ? ', ' + r.numero : ''), r.bairro, r.referencia, mapa, r.danos.concat(r.outro ? ['Outro: ' + r.outro] : []).join('; '),
+      r.reparo, r.risco, r.familias || '', r.prejuizo, r.relato, 0, 0, pasta.getUrl(), '', '', '', '', '']);
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  const segredo = Utilities.getUuid();
+  cache.put('SO_PROT_' + segredo, JSON.stringify({ prot: prot, pasta: pasta.getId(), n: 0, aba: 'RG' }), 21600);
+  const resp = { protocolo: prot, segredo: segredo };
+  cache.put(kTel, JSON.stringify(resp), 120);
+  return resp;
+}
+function fgHash_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, String(s))).slice(0, 10); }
 
 /* 2º passo: arquivos em partes de 4 MB, direto para a pasta do protocolo. */
 const SO_TIPOS = /^(image\/(jpeg|png|heic|heif|webp)|video\/(mp4|quicktime|3gpp|webm|x-matroska|x-msvideo))$/;
@@ -145,7 +227,7 @@ function soUpIni_(q, cfg) {
   const sess = resp.getHeaders()['Location'] || resp.getHeaders()['location'];
   if (resp.getResponseCode() !== 200 || !sess) throw Error('O Drive recusou o envio. Tente novamente.');
   const token = Utilities.getUuid();
-  cache.put('SO_UP_' + token, JSON.stringify({ s: sess, t: tam, tipo: tipo, prot: pr.prot }), 21600);
+  cache.put('SO_UP_' + token, JSON.stringify({ s: sess, t: tam, tipo: tipo, prot: pr.prot, aba: pr.aba || 'SO' }), 21600);
   return { token: token };
 }
 function soUpParte_(q, cfg) {
@@ -161,8 +243,9 @@ function soUpParte_(q, cfg) {
     cache.remove(k);
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      const row = soLinha_(cfg.sh, u.prot);
-      if (row) { const col = /^video/.test(u.tipo) ? SOCOL['Vídeos'] : SOCOL['Fotos'], cel = cfg.sh.getRange(row, col); cel.setValue((Number(cel.getValue()) || 0) + 1); }
+      const rg = u.aba === 'RG', sh = rg ? rgCfg_(cfg).sh : cfg.sh, COL = rg ? RGCOL : SOCOL;
+      const row = soLinha_(sh, u.prot);
+      if (row) { const col = /^video/.test(u.tipo) ? COL['Vídeos'] : COL['Fotos'], cel = sh.getRange(row, col); cel.setValue((Number(cel.getValue()) || 0) + 1); }
     } finally { lock.releaseLock(); }
     return { recebido: u.t, pronto: true };
   }
