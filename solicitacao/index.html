@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1f2f6b">
+<title>Pedido de atendimento • Defesa Civil de Santa Cruz do Sul</title>
+<meta property="og:title" content="Defesa Civil de Santa Cruz do Sul – Pedido de atendimento">
+<meta property="og:description" content="Informe o problema no seu imóvel e envie fotos e vídeos.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f6;color:#17283b;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#1f2f6b;color:#fff;border-bottom:5px solid #e8620f;padding:12px 14px;display:flex;align-items:center;gap:10px}
+header img{height:58px;width:auto;flex:none}
+header .id{flex:1;text-align:center}
+header small{display:block;font-size:12px}
+h1{margin:2px 0 0;font-size:23px;line-height:1.15}
+main{max-width:680px;margin:auto;padding:14px}
+.urg{background:#a4161a;color:#fff;border-radius:10px;padding:12px 14px;margin:0 0 12px;font-size:15px}
+.urg b{font-size:17px}.urg a{color:#fff;font-weight:700}
+.evt{background:#fff4d6;border:1px solid #e0a800;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:15px}
+form,.caixa{background:#fff;padding:16px;border-radius:10px}
+label{display:block;font-weight:600;margin:12px 0}
+label small{font-weight:400;color:#4a5b70}
+input,textarea,button{display:block;width:100%;font:inherit;padding:11px;border:1px solid #aab9c8;border-radius:6px;margin-top:4px;background:#fff;color:inherit}
+textarea{min-height:100px}
+button{background:#1f2f6b;color:#fff;font-weight:700;border:0;min-height:48px;cursor:pointer}
+button:disabled{opacity:.6}
+.sec{background:#fff;color:#1f2f6b;border:1px solid #1f2f6b}
+fieldset{border:1px solid #aab9c8;border-radius:8px;margin:14px 0;padding:8px 12px 12px}
+legend{font-weight:700;padding:0 4px}
+.op{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:8px 0}
+.op input{width:22px;height:22px;margin:1px 0 0;flex:none}
+.sn{display:flex;gap:18px}.sn label{display:flex;gap:8px;align-items:center;margin:6px 0;font-weight:500}.sn input{width:22px;height:22px;margin:0}
+.grid2{display:grid;grid-template-columns:3fr 1fr;gap:10px}
+.nota{font-size:13px;color:#4a5b70;margin:6px 0 0}
+.oculto{display:none}
+#lista{list-style:none;padding:0;margin:8px 0}
+#lista li{display:flex;gap:8px;align-items:center;border:1px solid #d5dde6;border-radius:8px;padding:6px;margin:6px 0;background:#f8fafc;font-size:14px}
+#lista img,#lista .vid{width:54px;height:54px;object-fit:cover;border-radius:6px;flex:none;background:#1f2f6b;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px}
+#lista .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lista .st{font-size:13px;color:#4a5b70;flex:none}
+#lista button{width:auto;min-height:34px;padding:4px 10px;background:#fff;color:#a4161a;border:1px solid #a4161a;margin:0}
+.anexar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#erro{color:#a4161a;font-weight:700;margin:12px 0 0}
+.ok h2{color:#14652f;margin:4px 0}
+.prot{font-size:30px;font-weight:800;color:#1f2f6b;letter-spacing:.03em;margin:6px 0}
+.barra{height:10px;background:#dde3f0;border-radius:5px;overflow:hidden;margin:8px 0}.barra div{height:100%;width:0;background:#14652f;transition:width .3s}
+footer{text-align:center;font-size:12px;color:#4a5b70;padding:18px}
+</style>
+</head>
+<body>
+<header>
+<img src="../Brasao_Santa_Cruz_do_Sul.png" alt="Brasão de Santa Cruz do Sul">
+<div class="id"><small>PREFEITURA DE SANTA CRUZ DO SUL • DEFESA CIVIL</small><h1>Pedido de atendimento</h1></div>
+<img src="../Logo_Defesa_Civil_Santa_Cruz_do_Sul.png" alt="Defesa Civil de Santa Cruz do Sul">
+</header>
+<main>
+<div class="urg"><b>Risco de vida? Não preencha: ligue agora.</b><br>Bombeiros <a href="tel:193">193</a> · Defesa Civil <a href="tel:199">199</a> · Guarda Municipal <a href="tel:153">153</a></div>
+<div class="evt" id="evt">Evento: <b>Tempestade severa – 13 e 14/12/2026</b></div>
+
+<form id="f" novalidate>
+<p class="nota" style="margin-top:0">Preencha os dados abaixo e anexe fotos ou vídeos do problema. Leva cerca de 3 minutos. No fim você recebe um número de protocolo.</p>
+<fieldset><legend>Seus dados</legend>
+<label>Nome completo<input name="nome" required maxlength="120" autocomplete="name"></label>
+<label>Telefone com DDD (WhatsApp)<input name="telefone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="(51) 9 9999-9999"></label>
+<label>CPF <small>(opcional)</small><input name="cpf" inputmode="numeric" maxlength="14"></label>
+</fieldset>
+
+<fieldset><legend>Local do problema</legend>
+<div class="grid2">
+<label>Rua / avenida<input name="endereco" required maxlength="200" autocomplete="address-line1"></label>
+<label>Número<input name="numero" maxlength="20" inputmode="numeric" placeholder="s/n"></label>
+</div>
+<label>Bairro ou localidade<input name="bairro" required maxlength="120"></label>
+<label>Ponto de referência <small>(opcional)</small><input name="referencia" maxlength="200"></label>
+<button type="button" class="sec" id="gps">📍 Enviar minha localização (se estiver no local)</button>
+<p class="nota" id="gpsSt">Use só se estiver no endereço do problema.</p>
+</fieldset>
+
+<fieldset><legend>O que aconteceu? <small>(marque tudo que se aplica)</small></legend>
+<div id="probs"></div>
+<label id="boxOutro" class="oculto">Qual?<input name="outro" maxlength="150"></label>
+</fieldset>
+
+<fieldset><legend>Situação das pessoas</legend>
+<p style="margin:6px 0 0;font-weight:600">Alguém ficou ferido?</p>
+<div class="sn"><label><input type="radio" name="feridos" value="nao" checked>Não</label><label><input type="radio" name="feridos" value="sim">Sim</label></div>
+<p style="margin:10px 0 0;font-weight:600">A família precisou sair de casa?</p>
+<div class="sn"><label><input type="radio" name="desalojados" value="nao" checked>Não</label><label><input type="radio" name="desalojados" value="sim">Sim</label></div>
+</fieldset>
+
+<label>Conte o que aconteceu<textarea name="relato" maxlength="3000" placeholder="Ex.: o vento levou parte das telhas do quarto, está chovendo dentro de casa."></textarea></label>
+
+<fieldset><legend>Fotos e vídeos</legend>
+<div class="anexar">
+<button type="button" class="sec" id="btCam">📷 Tirar foto</button>
+<button type="button" class="sec" id="btGal">🖼️ Fotos/vídeos da galeria</button>
+</div>
+<input type="file" id="inCam" accept="image/*" capture="environment" class="oculto">
+<input type="file" id="inGal" accept="image/*,video/*" multiple class="oculto">
+<ul id="lista"></ul>
+<p class="nota">Até 15 arquivos. Vídeos de até 200 MB. Mostre o dano de perto e a frente do imóvel.</p>
+</fieldset>
+
+<label class="op"><input type="checkbox" name="aceite"><span>Declaro que as informações são verdadeiras e autorizo a Defesa Civil a usar meus dados somente para este atendimento (LGPD).</span></label>
+<button type="submit" id="enviar">Enviar pedido</button>
+<p id="erro" role="alert"></p>
+</form>
+
+<div id="fim" class="caixa ok oculto" role="status">
+<h2>Pedido recebido</h2>
+<p style="margin:4px 0">Seu protocolo é:</p>
+<div class="prot" id="protN"></div>
+<div id="upBox"><p id="upTxt" style="font-weight:600">Enviando fotos e vídeos… não feche esta página.</p><div class="barra"><div id="upBar"></div></div></div>
+<p>Guarde este número. A Defesa Civil vai analisar o pedido e entrar em contato pelo telefone informado. Os atendimentos seguem a ordem de gravidade.</p>
+<p class="nota">Durante o temporal: fique longe de fios caídos, árvores e muros danificados e não suba no telhado.</p>
+<button type="button" class="sec" id="novo">Fazer outro pedido</button>
+</div>
+</main>
+<footer>Prefeitura Municipal de Santa Cruz do Sul · SEST · Coordenadoria Municipal de Proteção e Defesa Civil</footer>
+<script>
+const URL_ENVIO='COLE_AQUI_A_URL_EXEC';
+const PROBLEMAS=['Destelhamento ou telhado danificado','Queda de árvore','Fios ou poste caídos','Água entrou na casa / alagamento','Rachadura, parede ou muro com risco','Deslizamento de terra','Granizo','Outro'];
+const MAX=15,PARTE=4*1024*1024;
+const f=document.getElementById('f'),erro=document.getElementById('erro'),lista=document.getElementById('lista');
+const probs=document.getElementById('probs');
+PROBLEMAS.forEach(p=>{const l=document.createElement('label');l.className='op';l.innerHTML='<input type="checkbox" name="problemas"><span></span>';l.querySelector('input').value=p;l.querySelector('span').textContent=p;probs.append(l)});
+probs.addEventListener('change',()=>document.getElementById('boxOutro').classList.toggle('oculto',!probs.querySelector('input[value="Outro"]').checked));
+let gps=null;
+document.getElementById('gps').onclick=()=>{const st=document.getElementById('gpsSt');if(!navigator.geolocation){st.textContent='Seu celular não permite pegar a localização.';return}
+ st.textContent='Buscando localização…';navigator.geolocation.getCurrentPosition(p=>{gps={lat:+p.coords.latitude.toFixed(6),lon:+p.coords.longitude.toFixed(6)};st.textContent='✅ Localização capturada (precisão de '+Math.round(p.coords.accuracy)+' m).'},
+ e=>{st.textContent='Não foi possível pegar a localização. Pode seguir sem ela.'},{enableHighAccuracy:true,timeout:20000,maximumAge:60000})};
+/* ---- arquivos ---- */
+let arqs=[];
+const inCam=document.getElementById('inCam'),inGal=document.getElementById('inGal');
+document.getElementById('btCam').onclick=()=>inCam.click();document.getElementById('btGal').onclick=()=>inGal.click();
+function add(files){for(const a of files){if(arqs.length>=MAX){erro.textContent='Limite de '+MAX+' arquivos.';break}
+ const v=/^video\//.test(a.type);if(!/^(image|video)\//.test(a.type)){erro.textContent='Envie só fotos ou vídeos.';continue}
+ if(a.size>(v?200:25)*1048576){erro.textContent='O arquivo "'+a.name+'" é grande demais.';continue}
+ const it={f:a,v,id:Math.random().toString(36).slice(2)};arqs.push(it);desenhar(it)}}
+function desenhar(it){const li=document.createElement('li');li.dataset.id=it.id;
+ const th=it.v?Object.assign(document.createElement('div'),{className:'vid',textContent:'VÍDEO'}):Object.assign(document.createElement('img'),{src:URL.createObjectURL(it.f),alt:''});
+ const nm=Object.assign(document.createElement('span'),{className:'nm',textContent:(it.v?'Vídeo ':'Foto ')+'– '+(it.f.size/1048576).toFixed(1)+' MB'});
+ const st=Object.assign(document.createElement('span'),{className:'st'});const rm=Object.assign(document.createElement('button'),{type:'button',textContent:'Tirar'});
+ rm.onclick=()=>{arqs=arqs.filter(x=>x!==it);li.remove()};it.st=st;it.rm=rm;li.append(th,nm,st,rm);lista.append(li)}
+inCam.onchange=()=>{add(inCam.files);inCam.value=''};inGal.onchange=()=>{add(inGal.files);inGal.value=''};
+/* reduz fotos grandes para enviar mais rápido */
+async function reduzir(file){if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size<1.5*1048576)return file;
+ try{const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});const k=Math.min(1,2048/Math.max(bmp.width,bmp.height));
+ const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+ const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));return b&&b.size<file.size?new File([b],file.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):file}catch(e){return file}}
+async function chamar(corpo,tent=3){for(let i=0;;i++){try{const r=await fetch(URL_ENVIO,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(corpo)});const j=await r.json();if(!j.ok){const e=Error(j.erro||'Falha');e.final=true;throw e}return j}
+ catch(e){if(e.final||i>=tent-1)throw e;await new Promise(r=>setTimeout(r,1500*(i+1)))}}}
+const b64=buf=>{let s='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+async function subir(it,segredo,progresso){const file=await reduzir(it.f);
+ const {token}=await chamar({acao:'upIni',segredo,tipo:file.type||(it.v?'video/mp4':'image/jpeg'),tamanho:file.size,nome:file.name});
+ for(let ini=0;ini<file.size;ini+=PARTE){const parte=await file.slice(ini,Math.min(file.size,ini+PARTE)).arrayBuffer();
+  await chamar({acao:'upParte',token,inicio:ini,b64:b64(parte)});progresso(Math.min(file.size,ini+PARTE)/file.size)}}
+/* ---- envio ---- */
+f.onsubmit=async ev=>{ev.preventDefault();erro.textContent='';const E=f.elements,val=n=>E[n].value.trim();
+ const problemas=[...f.querySelectorAll('[name=problemas]:checked')].map(x=>x.value);
+ const falta=[];if(val('nome').length<3)falta.push('nome');if(val('telefone').replace(/\D/g,'').length<10)falta.push('telefone com DDD');
+ if(!val('endereco'))falta.push('rua');if(!val('bairro'))falta.push('bairro');if(!problemas.length)falta.push('o que aconteceu');
+ if(!E.aceite.checked)falta.push('confirmação da declaração');
+ if(falta.length){erro.textContent='Falta preencher: '+falta.join(', ')+'.';return}
+ if(!arqs.length&&!confirm('Você não anexou fotos nem vídeos. Eles ajudam muito a equipe. Enviar mesmo assim?'))return;
+ const bt=document.getElementById('enviar');bt.disabled=true;bt.textContent='Enviando…';
+ let r;try{r=await chamar({acao:'enviar',nome:val('nome'),telefone:val('telefone'),cpf:val('cpf'),endereco:val('endereco'),numero:val('numero'),bairro:val('bairro'),referencia:val('referencia'),
+  problemas,outro:val('outro'),feridos:f.querySelector('[name=feridos]:checked').value,desalojados:f.querySelector('[name=desalojados]:checked').value,relato:val('relato'),
+  lat:gps?gps.lat:'',lon:gps?gps.lon:'',aceite:true})}
+ catch(e){erro.textContent='Não foi possível enviar: '+e.message+' Verifique a internet e tente de novo.';bt.disabled=false;bt.textContent='Enviar pedido';return}
+ f.classList.add('oculto');const fim=document.getElementById('fim');fim.classList.remove('oculto');document.getElementById('protN').textContent=r.protocolo;window.scrollTo(0,0);
+ const upTxt=document.getElementById('upTxt'),bar=document.getElementById('upBar');
+ if(!arqs.length){document.getElementById('upBox').classList.add('oculto');return}
+ let subindo=true;window.onbeforeunload=e=>{if(subindo){e.preventDefault();return ''}};
+ const total=arqs.reduce((s,a)=>s+a.f.size,0);let feito=0,falhas=0;
+ for(const it of arqs){it.rm.remove();try{await subir(it,r.segredo,p=>{bar.style.width=Math.round((feito+p*it.f.size)/total*100)+'%'})}catch(e){falhas++}
+  feito+=it.f.size;bar.style.width=Math.round(feito/total*100)+'%'}
+ subindo=false;window.onbeforeunload=null;
+ upTxt.textContent=falhas?'⚠️ '+falhas+' arquivo(s) não foram enviados. Mande pelo WhatsApp da Defesa Civil (51) 92001-3351 informando o protocolo '+r.protocolo+'.':'✅ Fotos e vídeos enviados.';
+ upTxt.style.color=falhas?'#a4161a':'#14652f'};
+document.getElementById('novo').onclick=()=>location.reload();
+</script>
+</body>
+</html>
