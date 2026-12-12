@@ -51,6 +51,7 @@ legend{font-weight:700;padding:0 4px}
 .ficha .txt{white-space:pre-wrap;background:#f6f7fb;border-radius:6px;padding:6px;margin:2px 0 6px}
 .ficha .fts{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:6px 0}.ficha .fts img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;cursor:zoom-in}
 .zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:99}.zoom img{max-width:96vw;max-height:92vh}
+.evento-fixo{background:#fff4d6;border:1px solid #e0a800;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:15px}
 </style>
 </head>
 <body>
@@ -143,10 +144,13 @@ const semF=document.getElementById('semFotos'),boxMot=document.getElementById('b
 let protOk='';
 const fixos=['event','kind','address','district'];
 function travar(v){fixos.forEach(n=>{const el=form.elements[n];if(el.tagName==='SELECT')el.disabled=v;else el.readOnly=v})}
+const EVENTO_FIXO=(new URLSearchParams(location.search).get('evento')||'').replace(/\s+/g,' ').trim().slice(0,150);
+function aplicarEvento(){if(!EVENTO_FIXO||(tipoSel()==='complemento'&&protOk))return;const el=form.elements.event;el.value=EVENTO_FIXO;el.readOnly=true}
+if(EVENTO_FIXO){const av=document.createElement('p');av.className='evento-fixo';av.innerHTML='Evento: <b></b>';av.querySelector('b').textContent=EVENTO_FIXO;document.getElementById('estado').before(av)}
 function atualizaTipo(){const t=tipoSel();boxProt.classList.toggle('oculto',t!=='complemento');
  document.getElementById('boxSol').classList.toggle('oculto',t==='complemento');document.getElementById('boxRel').classList.toggle('oculto',t==='complemento');
  document.getElementById('boxConc').classList.toggle('oculto',t==='vistoria');
- if(t!=='complemento'){protOk='';achado.classList.add('oculto');document.getElementById('ficha').classList.add('oculto');travar(false)}}
+ if(t!=='complemento'){protOk='';achado.classList.add('oculto');document.getElementById('ficha').classList.add('oculto');travar(false)}aplicarEvento()}
 form.querySelectorAll('[name=recordType]').forEach(r=>r.onchange=atualizaTipo);
 semF.onchange=()=>boxMot.classList.toggle('oculto',!semF.checked);
 motSel.onchange=()=>boxOutro.classList.toggle('oculto',motSel.value!=='Outro');
@@ -197,6 +201,7 @@ function preencherMeus(){const m=lerMeus();if(!m)return;MEUS.forEach(k=>{if(m[k]
 function guardarMeus(d){try{localStorage.setItem('m19_vistoriador',JSON.stringify({technician:d.technician,inspectorRole:d.inspectorRole,inspectorRegistration:d.inspectorRegistration}))}catch(e){}}
 document.getElementById('esquecer').onclick=ev=>{ev.preventDefault();try{localStorage.removeItem('m19_vistoriador')}catch(e){}MEUS.forEach(k=>form.elements[k].value='');document.getElementById('lembrete').style.display='none';form.elements.technician.focus()};
 // Link pessoal do operador: ?op=<base64url de {"n":nome,"c":cargo,"m":matricula}>
+aplicarEvento();
 (function(){const p=new URLSearchParams(location.search).get('op');if(!p)return;try{let b=p.replace(/-/g,'+').replace(/_/g,'/');b+='='.repeat((4-b.length%4)%4);const j=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0))));const d={technician:String(j.n||'').trim().slice(0,120),inspectorRole:String(j.c||'').trim().slice(0,120),inspectorRegistration:String(j.m||'').trim().slice(0,40)};if(d.technician&&d.inspectorRole&&d.inspectorRegistration)guardarMeus(d)}catch(e){}})();
 preencherMeus();
 function lerMats(){return[...mats.querySelectorAll('.mat')].map(d=>{const g=k=>d.querySelector('[data-k='+k+']').value.trim();return{item:g('item'),qty:Number(g('qty').replace(',','.')),unit:g('unit'),detail:g('detail')}}).filter(m=>m.item&&m.qty)}
