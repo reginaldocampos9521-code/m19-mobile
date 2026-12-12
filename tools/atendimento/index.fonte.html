@@ -167,7 +167,7 @@ selEv.onchange=()=>{const m=selEv.value.match(/(\d{2})\/(\d{2})\/(\d{4})/);if(!d
 let modo='A';
 const TXT={A:{sub:'Pedido de atendimento',intro:'Preencha os dados e anexe fotos ou vídeos do problema. Leva cerca de 3 minutos. No fim você recebe um número de protocolo.',
   rel:'Ex.: o vento levou parte das telhas do quarto, está chovendo dentro de casa.',foto:'Mostre o dano de perto e a frente do imóvel.',bt:'Enviar pedido'},
- R:{sub:'Registro de danos de eventos passados',intro:'Use esta opção para danos de temporais e enchentes que já passaram e que ainda não foram registrados, ou para problemas que se repetem a cada chuva (bueiros, córregos, ruas). As informações ajudam a Defesa Civil a buscar recursos e a pedir os reparos aos órgãos responsáveis. Não é atendimento de emergência.',
+ R:{sub:'Registro de danos de eventos passados',intro:'Use esta opção para danos de temporais e enchentes que já passaram e que ainda não foram registrados, ou para problemas que se repetem a cada chuva (bueiros, córregos, ruas). Com essas informações a Prefeitura fica sabendo de todos os lugares que tiveram problemas, verifica cada caso e busca soluções. Não é atendimento de emergência.',
   rel:'Ex.: na enchente a água subiu 1 metro dentro de casa; o bueiro da esquina vive entupido e alaga a rua a cada chuva.',foto:'Se tiver, envie fotos da época do evento e fotos de como está hoje.',bt:'Enviar registro'}};
 function setModo(m){modo=m;document.getElementById('abaA').setAttribute('aria-selected',m==='A');document.getElementById('abaR').setAttribute('aria-selected',m==='R');
  document.querySelectorAll('.soA').forEach(e=>e.classList.toggle('oculto',m!=='A'));document.querySelectorAll('.soR').forEach(e=>e.classList.toggle('oculto',m!=='R'));
@@ -226,7 +226,7 @@ f.onsubmit=async ev=>{ev.preventDefault();erro.textContent='';const E=f.elements
  const fim=document.getElementById('fim');fim.classList.remove('oculto');document.getElementById('protN').textContent=r.protocolo;window.scrollTo(0,0);
  document.getElementById('fimTit').textContent=modo==='A'?'Pedido recebido':'Registro recebido';
  document.getElementById('fimTxt').textContent=modo==='A'?'Guarde este número. A Defesa Civil vai analisar o pedido e entrar em contato pelo telefone informado. Os atendimentos seguem a ordem de gravidade. Durante o temporal, fique longe de fios caídos, árvores e muros danificados e não suba no telhado.'
-  :'Guarde este número. A Defesa Civil vai analisar o registro e, se for o caso, fazer vistoria ou encaminhar o pedido de reparo ao órgão responsável. O registro não garante indenização nem prazo de conserto.';
+  :'Guarde este número. A Defesa Civil vai analisar o registro e, se for o caso, fazer vistoria. Com as secretarias da Prefeitura, buscaremos soluções para os problemas registrados. O registro não garante indenização nem prazo de conserto.';
  const upTxt=document.getElementById('upTxt'),bar=document.getElementById('upBar');
  if(!arqs.length){document.getElementById('upBox').classList.add('oculto');return}
  let subindo=true;window.onbeforeunload=e=>{if(subindo){e.preventDefault();return ''}};
