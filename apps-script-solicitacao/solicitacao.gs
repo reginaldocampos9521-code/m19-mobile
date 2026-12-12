@@ -28,7 +28,7 @@ const SOCOL = {}; SO.CABEC.forEach(function (c, i) { SOCOL[c] = i + 1; });
 /* Registros de danos de EVENTOS PASSADOS (base para o S2ID e para pedir reparos a outros órgãos). */
 const RG = {
   ABA: 'Registros – eventos passados',
-  EVENTOS: ['Enxurrada – dezembro de 2026 (esta semana)', 'Vendaval – 06/12/2026', 'Evento climático – 21/09/2026', 'Enchente de abril/maio de 2024', 'Outro evento (informar a data)', 'Problema antigo ou que se repete a cada chuva'],
+  EVENTOS: ['Enxurrada – 09/12/2026', 'Vendaval – 06/12/2026', 'Evento climático – 21/09/2026', 'Enchente de abril/maio de 2024', 'Outro evento (informar a data)', 'Problema antigo ou que se repete a cada chuva'],
   SITUACOES: ['Novo', 'Em análise', 'Vistoria necessária', 'Validado – usar no S2ID', 'Encaminhado a outro órgão', 'Resolvido', 'Duplicado', 'Não procede'],
   DANOS: {
     'Imóvel': ['Água entrou no imóvel', 'Destelhamento ou telhado danificado', 'Rachadura, parede ou muro danificado', 'Perda de móveis ou eletrodomésticos', 'Família ficou desalojada ou desabrigada'],
