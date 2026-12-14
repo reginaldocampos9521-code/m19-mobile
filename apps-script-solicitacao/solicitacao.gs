@@ -15,7 +15,7 @@ const SO = {
   RAIZ: 'SOLICITACOES_DEFESA_CIVIL',
   PLANILHA: 'Solicitações de Atendimento – Defesa Civil',
   EVENTO: 'Tempestade severa – 13 e 14/12/2026',
-  EMAIL_AVISO: 'defesacivil.santacruzdosul@gmail.com',
+  EMAIL_AVISO: 'defesacivil@santacruz.rs.gov.br, defesacivil.santacruzdosul@gmail.com',
   MAX_ARQ: 15,
   SITUACOES: ['Nova', 'Em análise', 'Encaminhada para vistoria', 'Atendida (ver M19)', 'Duplicada', 'Sem necessidade de atendimento', 'Cancelada'],
   CABEC: ['Protocolo', 'Recebido em', 'Evento', 'Situação', 'Prioridade', 'Nome', 'Telefone / WhatsApp', 'CPF', 'Endereço', 'Bairro / localidade',
@@ -154,12 +154,11 @@ function soEnviar_(q, cfg) {
   cache.put('SO_PROT_' + segredo, JSON.stringify({ prot: prot, pasta: pasta.getId(), n: 0, aba: 'SO' }), 21600);
   const resp = { protocolo: prot, segredo: segredo };
   cache.put(kTel, JSON.stringify(resp), 120);
-  try {
-    MailApp.sendEmail({ to: SO.EMAIL_AVISO, subject: 'Nova solicitação ' + prot + ' – ' + r.bairro + (r.feridos === 'Sim' ? ' – COM FERIDOS' : ''),
-      htmlBody: '<p><b>' + prot + '</b> – ' + SO.EVENTO + '</p><p>' + soEsc_(r.nome) + ' – ' + soEsc_(r.telefone) + '<br>' + soEsc_(r.endereco + (r.numero ? ', ' + r.numero : '') + ' – ' + r.bairro) +
-        '<br>' + soEsc_(r.problemas.join('; ')) + '<br>Feridos: ' + r.feridos + ' | Desalojados: ' + r.desalojados + '</p><p>' + soEsc_(r.relato) + '</p>' +
-        (mapa ? '<p><a href="' + soEsc_(mapa) + '">Abrir no mapa</a></p>' : '') + '<p><a href="' + cfg.ss.getUrl() + '">Planilha de solicitações</a> · <a href="' + pasta.getUrl() + '">Pasta dos arquivos</a></p>' });
-  } catch (e) { console.warn('E-mail não enviado: ' + e); }
+  soEmailCopia_('Nova solicitação ' + prot + ' – ' + r.bairro + (r.feridos === 'Sim' ? ' – COM FERIDOS' : ''), 'Pedido de atendimento ' + prot, [
+    ['Protocolo', prot], ['Evento', SO.EVENTO], ['Nome', r.nome], ['Telefone / WhatsApp', r.telefone], ['CPF', r.cpf ? soCpfFmt_(r.cpf) : ''],
+    ['Endereço', r.endereco + (r.numero ? ', ' + r.numero : '')], ['Bairro / localidade', r.bairro], ['Ponto de referência', r.referencia],
+    ['Problemas informados', r.problemas.map(function (x) { return x === 'Outro' && r.outro ? 'Outro: ' + r.outro : x; }).join('; ')],
+    ['Feridos', r.feridos], ['Desalojados / desabrigados', r.desalojados], ['Relato', r.relato]], mapa, pasta.getUrl(), cfg.ss.getUrl());
   return resp;
 }
 
@@ -202,7 +201,31 @@ function rgRegistrar_(q, cfg) {
   cache.put('SO_PROT_' + segredo, JSON.stringify({ prot: prot, pasta: pasta.getId(), n: 0, aba: 'RG' }), 21600);
   const resp = { protocolo: prot, segredo: segredo };
   cache.put(kTel, JSON.stringify(resp), 120);
+  soEmailCopia_('Novo registro ' + prot + ' – ' + r.evento + ' – ' + r.bairro, 'Registro de dano de evento passado ' + prot, [
+    ['Protocolo', prot], ['Evento', r.evento], ['Data informada do evento', r.dataEvento], ['Nome', r.nome], ['Telefone / WhatsApp', r.telefone],
+    ['CPF', r.cpf ? soCpfFmt_(r.cpf) : ''], ['Endereço', r.endereco + (r.numero ? ', ' + r.numero : '')], ['Bairro / localidade', r.bairro],
+    ['Ponto de referência', r.referencia], ['Danos informados', r.danos.concat(r.outro ? ['Outro: ' + r.outro] : []).join('; ')],
+    ['Situação do reparo', r.reparo], ['Ainda há risco', r.risco], ['Famílias afetadas', r.familias || ''], ['Prejuízo estimado (R$)', r.prejuizo],
+    ['Relato', r.relato]], mapa, pasta.getUrl(), cfg.ss.getUrl());
   return resp;
+}
+/* Cópia de tudo o que o cidadão preencheu, por e-mail para a Defesa Civil. Fotos e vídeos ficam na pasta (chegam logo depois). */
+function soEmailCopia_(assunto, titulo, campos, mapa, pastaUrl, planilhaUrl) {
+  try {
+    const linhas = campos.filter(function (c) { return c[1] !== '' && c[1] != null; }).map(function (c) {
+      return '<tr><td style="padding:6px 10px;border:1px solid #ccd;background:#eef2fb;font-weight:bold;vertical-align:top;white-space:nowrap">' + soEsc_(c[0]) +
+        '</td><td style="padding:6px 10px;border:1px solid #ccd;white-space:pre-wrap">' + soEsc_(c[1]) + '</td></tr>';
+    }).join('');
+    const quando = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm');
+    MailApp.sendEmail({
+      to: SO.EMAIL_AVISO, subject: assunto, name: 'Defesa Civil de Santa Cruz do Sul – Formulário do cidadão',
+      htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#17283b"><h2 style="color:#1f2f6b;margin:0 0 4px">' + soEsc_(titulo) + '</h2>' +
+        '<p style="margin:0 0 12px">Recebido em ' + quando + ' pelo formulário https://defesacivil-scs.github.io/atendimento/</p>' +
+        '<table style="border-collapse:collapse">' + linhas + '</table>' +
+        '<p>' + (mapa ? '<a href="' + soEsc_(mapa) + '">Localização no mapa</a> · ' : '') + '<a href="' + pastaUrl + '">Pasta com as fotos e vídeos</a> · <a href="' + planilhaUrl + '">Planilha de controle</a></p>' +
+        '<p style="color:#4a5b70;font-size:12px">As fotos e os vídeos são enviados logo após o formulário e ficam na pasta acima.</p></div>'
+    });
+  } catch (e) { console.warn('E-mail não enviado: ' + e); }
 }
 function fgHash_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, String(s))).slice(0, 10); }
 
