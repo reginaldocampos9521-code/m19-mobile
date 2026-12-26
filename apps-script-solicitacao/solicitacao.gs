@@ -104,7 +104,7 @@ function doGet() { return soJson_({ ok: true, servico: 'Solicitações – Defes
 function doPost(e) {
   try {
     const q = JSON.parse(e.postData.contents || '{}');
-    const acoes = { textos: soTextos_, enviar: soEnviar_, registrar: rgRegistrar_, upIni: soUpIni_, upParte: soUpParte_, consulta: soConsulta_, ligBuscar: ligBuscar_, ligVincular: ligVincular_ };
+    const acoes = { textos: soTextos_, enviar: soEnviar_, registrar: rgRegistrar_, upIni: soUpIni_, upParte: soUpParte_, consulta: soConsulta_, ligBuscar: ligBuscar_, ligVincular: ligVincular_, ligPainel: ligPainel_, ligFotos: ligFotos_ };
     if (!acoes[q.acao]) throw Error('Ação desconhecida.');
     return soJson_(Object.assign({ ok: true }, acoes[q.acao](q, q.acao === 'textos' ? null : soCfg_())));
   } catch (err) {
@@ -398,4 +398,39 @@ function ligVincular_(q, cfg) {
     if (q.envio) cache.put(kEnv, JSON.stringify(feitos), 21600);
     return { vinculados: feitos };
   } finally { lock.releaseLock(); }
+}
+
+/* ---------- Painel de acompanhamento (consultado pelo servidor do M19). Sem CPF. ---------- */
+function ligPainel_(q, cfg) {
+  ligAutoriza_(q);
+  const itens = [];
+  ligAbas_(cfg).forEach(function (a) {
+    if (a.sh.getLastRow() < 2) return;
+    a.sh.getRange(2, 1, a.sh.getLastRow() - 1, a.CABEC.length).getValues().forEach(function (v) {
+      if (!v[0]) return;
+      const g = function (c) { const x = a.COL[c] ? v[a.COL[c] - 1] : ''; return x == null ? '' : x; };
+      const rec = g('Recebido em');
+      itens.push({ tipo: a.tipo, protocolo: String(v[0]), em: rec instanceof Date ? rec.getTime() : 0, evento: String(g('Evento')), situacao: String(g('Situação')), prioridade: String(g('Prioridade')),
+        nome: String(g('Nome')), telefone: String(g('Telefone / WhatsApp')), endereco: String(g('Endereço')), bairro: String(g('Bairro / localidade')), referencia: String(g('Ponto de referência')),
+        mapa: String(g('Localização (mapa)')), problemas: String(g('Problemas informados') || g('Danos informados')), feridos: String(g('Feridos')), desalojados: String(g('Desalojados / desabrigados')),
+        relato: String(g('Relato')), fotos: Number(g('Fotos')) || 0, videos: Number(g('Vídeos')) || 0, m19: String(g('Protocolo M19')), atendido: String(g('Atendido por')), obs: String(g('Observações da equipe')) });
+    });
+  });
+  return { itens: itens };
+}
+function ligFotos_(q, cfg) {
+  ligAutoriza_(q);
+  const prot = ligProt_(q.protocolo), a = ligAbas_(cfg).filter(function (x) { return x.tipo === prot.slice(0, 3); })[0];
+  const row = a ? soLinha_(a.sh, prot) : 0;
+  if (!row) throw Error('Pedido ' + prot + ' não encontrado.');
+  const id = (String(a.sh.getRange(row, a.COL['Pasta dos arquivos']).getValue()).match(/[-\w]{25,}/) || [''])[0];
+  if (!id) return { fotos: [] };
+  const it = DriveApp.getFolderById(id).getFiles(), ped = [], token = ScriptApp.getOAuthToken();
+  while (it.hasNext() && ped.length < 10) {
+    const f = it.next(); if (!/^image\//.test(f.getMimeType())) continue;
+    ped.push({ url: 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.getId()) + '&sz=w900', headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+  }
+  const fotos = (ped.length ? UrlFetchApp.fetchAll(ped) : []).filter(function (x) { return x.getResponseCode() === 200 && /^image\//.test(x.getHeaders()['Content-Type'] || ''); })
+    .map(function (x) { return 'data:' + x.getHeaders()['Content-Type'] + ';base64,' + Utilities.base64Encode(x.getContent()); });
+  return { fotos: fotos };
 }

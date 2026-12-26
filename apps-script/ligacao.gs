@@ -26,6 +26,12 @@ function ligRota_(req) {
     if (!valida_(req.chave)) throw Error('Link de envio inválido ou desativado.');
     return { ok: true, dados: ligChamar_({ acao: 'ligBuscar', protocolo: req.protocolo }).dados };
   }
+  if (req.acao === 'painel' || req.acao === 'painelFotos' || req.acao === 'painelLaudo') {
+    if (!valida_(req.chave)) throw Error('Link inválido ou desativado.');
+    if (req.acao === 'painelFotos') return { ok: true, fotos: ligChamar_({ acao: 'ligFotos', protocolo: req.protocolo }).fotos };
+    if (req.acao === 'painelLaudo') return ligLaudo_(req.protocolo);
+    return ligPainelM19_();
+  }
   if (req.acao) return null;
   // Envio de visita: primeiro grava no M19; a ligação vem depois e nunca derruba o registro.
   const resp = { ok: true, protocolo: enviarVistoria(req.chave, req.dados) };
@@ -45,6 +51,26 @@ function ligRota_(req) {
     else resp.avisoLigacao = 'A visita foi gravada, mas não foi possível atualizar a planilha do cidadão. Se houver pedido SOL ligado a este atendimento, atualize à mão.';
   }
   return resp;
+}
+
+/* ---------- Painel de acompanhamento: pedidos do cidadão + visitas do M19 ---------- */
+function ligPainelM19_() {
+  const sh = m19Cfg_().sh, n = sh.getLastRow() - 1;
+  const visitas = (n > 0 ? sh.getRange(2, 1, n, M19.CABEC.length).getValues() : []).filter(function (v) { return v[0]; }).map(function (v) {
+    const g = function (c) { return String(v[M19COL[c] - 1] == null ? '' : v[M19COL[c] - 1]); }, rec = v[M19COL['Recebido em'] - 1];
+    return { protocolo: g('Protocolo'), em: rec instanceof Date ? rec.getTime() : 0, vistoriador: g('Vistoriador'), tipo: g('Tipo'), endereco: g('Endereço'), bairro: g('Bairro/localidade'),
+      nome: g('Solicitante'), situacao: g('Situação'), material: g('Material'), entrega: g('Situação da entrega'), visitas: Number(g('Visitas')) || 1, laudo: !!g('Auto (PDF)') };
+  });
+  const r = { ok: true, agora: Date.now(), visitas: visitas, pedidos: [] };
+  try { r.pedidos = ligChamar_({ acao: 'ligPainel' }).itens; } catch (e) { console.error('Painel', e); r.aviso = 'Não foi possível carregar os pedidos do cidadão: ' + e.message; }
+  return r;
+}
+function ligLaudo_(protocolo) {
+  const cfg = m19Cfg_(), prot = m19Prot_(protocolo), row = m19Linha_(cfg.sh, prot);
+  if (!row) throw Error('Protocolo ' + prot + ' não encontrado.');
+  const url = cfg.sh.getRange(row, M19COL['Auto (PDF)']).getValue();
+  if (!url) throw Error('O laudo do ' + prot + ' ainda não foi gerado.');
+  return { ok: true, nome: 'Laudo ' + prot + '.pdf', b64: Utilities.base64Encode(DriveApp.getFileById(m19Id_(url)).getBlob().getBytes()) };
 }
 
 /* Teste seguro: só consulta, não grava. */
