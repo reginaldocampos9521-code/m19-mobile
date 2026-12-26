@@ -14,10 +14,10 @@
 const SO = {
   RAIZ: 'SOLICITACOES_DEFESA_CIVIL',
   PLANILHA: 'Solicitações de Atendimento – Defesa Civil',
-  EVENTO: 'Tempestade severa – 13 e 14/12/2026',
+  EVENTO: 'Sem evento em andamento',
   EMAIL_AVISO: 'defesacivil@santacruz.rs.gov.br, defesacivil.santacruzdosul@gmail.com',
   MAX_ARQ: 15,
-  SITUACOES: ['Nova', 'Em análise', 'Encaminhada para vistoria', 'Atendida (ver M19)', 'Duplicada', 'Sem necessidade de atendimento', 'Cancelada'],
+  SITUACOES: ['Nova', 'Em análise', 'Encaminhada para vistoria', 'Em atendimento (ver M19)', 'Atendida (ver M19)', 'Duplicada', 'Sem necessidade de atendimento', 'Cancelada'],
   CABEC: ['Protocolo', 'Recebido em', 'Evento', 'Situação', 'Prioridade', 'Nome', 'Telefone / WhatsApp', 'CPF', 'Endereço', 'Bairro / localidade',
     'Ponto de referência', 'Localização (mapa)', 'Problemas informados', 'Feridos', 'Desalojados / desabrigados', 'Relato',
     'Fotos', 'Vídeos', 'Pasta dos arquivos', 'Protocolo M19', 'Atendido por', 'Observações da equipe'],
@@ -28,7 +28,7 @@ const SOCOL = {}; SO.CABEC.forEach(function (c, i) { SOCOL[c] = i + 1; });
 /* Registros de danos de EVENTOS PASSADOS (base para o S2ID e para pedir reparos a outros órgãos). */
 const RG = {
   ABA: 'Registros – eventos passados',
-  EVENTOS: ['Enxurrada – 09/12/2026', 'Vendaval – 06/12/2026', 'Evento climático – 21/09/2026', 'Enchente de abril/maio de 2024', 'Outro evento (informar a data)', 'Problema antigo ou que se repete a cada chuva'],
+  EVENTOS: ['Tempestade severa – 13 e 14/12/2026', 'Enxurrada – 09/12/2026', 'Vendaval – 06/12/2026', 'Evento climático – 21/09/2026', 'Enchente de abril/maio de 2024', 'Outro evento (informar a data)', 'Problema antigo ou que se repete a cada chuva'],
   SITUACOES: ['Novo', 'Em análise', 'Vistoria necessária', 'Validado – usar no S2ID', 'Encaminhado a outro órgão', 'Resolvido', 'Duplicado', 'Não procede'],
   DANOS: {
     'Imóvel': ['Água entrou no imóvel', 'Destelhamento ou telhado danificado', 'Rachadura, parede ou muro danificado', 'Perda de móveis ou eletrodomésticos', 'Família ficou desalojada ou desabrigada'],
@@ -60,7 +60,7 @@ function configurarSolicitacoes() {
   [['Protocolo', 120], ['Nome', 200], ['Endereço', 240], ['Problemas informados', 240], ['Relato', 320], ['Observações da equipe', 240]]
     .forEach(function (c) { sh.setColumnWidth(SOCOL[c[0]], c[1]); });
   const regras = [['Nova', '#fdecea', '#a4161a'], ['Em análise', '#fff4e5', '#8a4b00'], ['Encaminhada para vistoria', '#e0f2f1', '#00695c'],
-    ['Atendida (ver M19)', '#e6f4ea', '#14652f'], ['Duplicada', '#f5f5f5', '#555555'], ['Sem necessidade de atendimento', '#f5f5f5', '#555555'], ['Cancelada', '#f5f5f5', '#555555']]
+    ['Em atendimento (ver M19)', '#e8f0fe', '#1a3d8f'], ['Atendida (ver M19)', '#e6f4ea', '#14652f'], ['Duplicada', '#f5f5f5', '#555555'], ['Sem necessidade de atendimento', '#f5f5f5', '#555555'], ['Cancelada', '#f5f5f5', '#555555']]
     .map(function (r) { return SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(r[0]).setBackground(r[1]).setFontColor(r[2]).setRanges([sh.getRange(2, SOCOL['Situação'], 2000, 1)]).build(); });
   sh.setConditionalFormatRules(regras);
   p.setProperties({ SO_RAIZ: raiz.getId(), SO_ARQ: arq.getId(), SO_TEMP: temp.getId(), SO_PLANILHA: ss.getId() });
@@ -104,7 +104,7 @@ function doGet() { return soJson_({ ok: true, servico: 'Solicitações – Defes
 function doPost(e) {
   try {
     const q = JSON.parse(e.postData.contents || '{}');
-    const acoes = { textos: soTextos_, enviar: soEnviar_, registrar: rgRegistrar_, upIni: soUpIni_, upParte: soUpParte_, consulta: soConsulta_ };
+    const acoes = { textos: soTextos_, enviar: soEnviar_, registrar: rgRegistrar_, upIni: soUpIni_, upParte: soUpParte_, consulta: soConsulta_, ligBuscar: ligBuscar_, ligVincular: ligVincular_ };
     if (!acoes[q.acao]) throw Error('Ação desconhecida.');
     return soJson_(Object.assign({ ok: true }, acoes[q.acao](q, q.acao === 'textos' ? null : soCfg_())));
   } catch (err) {
@@ -303,3 +303,99 @@ function soLinha_(sh, prot) {
 }
 function soCpfFmt_(c) { return c.length === 11 ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : c; }
 function soEsc_(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+/* ============================================================================
+ * LIGAÇÃO COM O M19 (equipes na rua)
+ * O servidor do M19 consulta o pedido (SOL ou REG) e devolve o que a equipe fez.
+ * Sem senha guardada: a cada chamada o M19 cria um código de uso único, e este servidor pergunta
+ * ao próprio M19 (endereço fixo abaixo) se o código é dele. Só então responde.
+ * ========================================================================== */
+const LIG_M19 = 'https://script.google.com/macros/s/AKfycbyUd9BlMSmUNPRoKvhOuEdh3syJH3di1RUwz_2jOgl0FGdfEzvmQlt0KKI5pdUT7eMhJg/exec';
+function ligAutoriza_(q) {
+  let ok = false;
+  if (/^[0-9a-f-]{72}$/.test(String(q.ligCodigo || ''))) {
+    try {
+      const r = UrlFetchApp.fetch(LIG_M19, { method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true,
+        payload: JSON.stringify({ acao: 'ligConfirma', codigo: q.ligCodigo }) });
+      ok = JSON.parse(r.getContentText()).confirmado === true;
+    } catch (e) { console.error('Confirmação M19', e); }
+  }
+  if (!ok) throw Error('Ligação não autorizada.');
+}
+/* Acrescenta "Em atendimento (ver M19)" na lista de situações da planilha, uma única vez. */
+function ligLista_(cfg) {
+  if (cfg.p.getProperty('LIG_LISTA')) return;
+  const col = cfg.sh.getRange(2, SOCOL['Situação'], 2000, 1);
+  col.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(SO.SITUACOES, true).build());
+  const regras = cfg.sh.getConditionalFormatRules();
+  regras.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Em atendimento (ver M19)').setBackground('#e8f0fe').setFontColor('#1a3d8f').setRanges([col]).build());
+  cfg.sh.setConditionalFormatRules(regras);
+  cfg.p.setProperty('LIG_LISTA', '1');
+}
+function ligProt_(p) {
+  const m = String(p || '').toUpperCase().replace(/\s+/g, '').match(/^(SOL|REG)-(\d{4})-(\d{1,4})$/);
+  if (!m) throw Error('Protocolo inválido. Use o formato SOL-2026-0001 ou REG-2026-0001.');
+  return m[1] + '-' + m[2] + '-' + ('0000' + m[3]).slice(-4);
+}
+/* Abas sem criar nada: a de registros só existe depois do primeiro envio. */
+function ligAbas_(cfg) {
+  return [{ tipo: 'SOL', sh: cfg.sh, COL: SOCOL, CABEC: SO.CABEC }, { tipo: 'REG', sh: cfg.ss.getSheetByName(RG.ABA), COL: RGCOL, CABEC: RG.CABEC }].filter(function (a) { return a.sh; });
+}
+function ligBuscar_(q, cfg) {
+  ligAutoriza_(q);
+  const prot = ligProt_(q.protocolo), a = ligAbas_(cfg).filter(function (x) { return x.tipo === prot.slice(0, 3); })[0];
+  const row = a ? soLinha_(a.sh, prot) : 0;
+  if (!row) throw Error('Pedido ' + prot + ' não encontrado na planilha do cidadão.');
+  const v = a.sh.getRange(row, 1, 1, a.CABEC.length).getValues()[0];
+  const g = function (c) { return a.COL[c] ? v[a.COL[c] - 1] : ''; };
+  const rec = g('Recebido em');
+  return { dados: { protocolo: prot, situacao: g('Situação'), evento: g('Evento'), nome: g('Nome'), telefone: String(g('Telefone / WhatsApp')), cpf: String(g('CPF')),
+    endereco: g('Endereço'), bairro: g('Bairro / localidade'), referencia: g('Ponto de referência'), mapa: g('Localização (mapa)'),
+    problemas: g('Problemas informados') || g('Danos informados'), feridos: g('Feridos'), desalojados: g('Desalojados / desabrigados'), relato: g('Relato'),
+    prioridade: g('Prioridade'), fotos: Number(g('Fotos')) || 0, videos: Number(g('Vídeos')) || 0, protocoloM19: String(g('Protocolo M19') || '').trim(),
+    recebidoEm: rec instanceof Date ? Utilities.formatDate(rec, 'America/Sao_Paulo', "yyyy-MM-dd'T'HH:mm") : '' } };
+}
+/* Grava na planilha do cidadão o que a equipe registrou no M19.
+ * Com protocolo SOL/REG: usa a linha dele. Sem: atualiza as linhas que já têm aquele protocolo M19 (complementos). */
+function ligVincular_(q, cfg) {
+  ligAutoriza_(q);
+  const t = function (v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().replace(/^[=+\-@]+/, '').slice(0, n); };
+  const m19 = String(q.protocoloM19 || '').toUpperCase();
+  if (!/^M19-\d{4}-\d{4}$/.test(m19)) throw Error('Protocolo M19 inválido.');
+  const prot = q.protocolo ? ligProt_(q.protocolo) : '';
+  const cache = CacheService.getScriptCache(), kEnv = 'LIG_' + t(q.envio, 60);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (q.envio && cache.get(kEnv)) return { vinculados: JSON.parse(cache.get(kEnv)) };
+    ligLista_(cfg);
+    const feitos = [];
+    ligAbas_(cfg).forEach(function (a) {
+      let rows = [];
+      if (prot) { if (prot.slice(0, 3) === a.tipo) { const l = soLinha_(a.sh, prot); if (l) rows = [l]; } }
+      else if (a.sh.getLastRow() > 1) {
+        a.sh.getRange(2, a.COL['Protocolo M19'], a.sh.getLastRow() - 1, 1).getValues().forEach(function (x, i) {
+          if (String(x[0]).toUpperCase().split(/[;,\s]+/).indexOf(m19) >= 0) rows.push(i + 2); });
+      }
+      rows.forEach(function (row) {
+        const cel = function (c) { return a.sh.getRange(row, a.COL[c]); };
+        const lista = String(cel('Protocolo M19').getValue() || '').split(/[;,\s]+/).filter(Boolean);
+        if (lista.map(function (x) { return x.toUpperCase(); }).indexOf(m19) < 0) { lista.push(m19); cel('Protocolo M19').setValue(lista.join('; ')); }
+        const sit = String(cel('Situação').getValue()), falta = t(q.pendencias, 500);
+        if (a.tipo === 'SOL') {
+          if (['Duplicada', 'Cancelada'].indexOf(sit) < 0) cel('Situação').setValue(q.concluido && !falta ? 'Atendida (ver M19)' : 'Em atendimento (ver M19)');
+          const quem = t(q.responsavel, 120), ja = String(cel('Atendido por').getValue() || '');
+          if (quem && ja.toLowerCase().split('; ').indexOf(quem.toLowerCase()) < 0) cel('Atendido por').setValue(ja ? ja + '; ' + quem : quem);
+        } else if (sit === 'Novo' || sit === 'Vistoria necessária') cel('Situação').setValue('Em análise');
+        const nota = [Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') + ' – ' + m19 + (q.responsavel ? ' (' + t(q.responsavel, 120) + ')' : ''),
+          q.material ? 'Material: ' + t(q.material, 600) + (q.entrega ? ' – ' + t(q.entrega, 60) : '') : '', falta ? 'Falta: ' + falta : ''].filter(Boolean).join('. ');
+        const obs = String(cel('Observações da equipe').getValue() || '');
+        cel('Observações da equipe').setValue(obs ? obs + '\n' + nota : nota);
+        feitos.push(String(cel('Protocolo').getValue()));
+      });
+    });
+    SpreadsheetApp.flush();
+    if (prot && !feitos.length) throw Error('Pedido ' + prot + ' não encontrado.');
+    if (q.envio) cache.put(kEnv, JSON.stringify(feitos), 21600);
+    return { vinculados: feitos };
+  } finally { lock.releaseLock(); }
+}
