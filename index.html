@@ -76,6 +76,11 @@ legend{font-weight:700;padding:0 4px}
 <div id="achado" class="achado oculto" role="status"></div>
 <div id="ficha" class="ficha oculto"></div>
 </div>
+<div id="boxPed">
+<label>Pedido do cidadão (opcional)<input id="solProt" placeholder="SOL-2026-0001 ou só o número" autocapitalize="characters" maxlength="20" enterkeyhint="search"></label>
+<button type="button" id="buscarSol" class="sec">Buscar pedido do cidadão</button>
+<div id="achadoSol" class="achado oculto" role="status"></div>
+</div>
 </fieldset>
 <p class="nota" id="lembrete" style="display:none">Seus dados foram preenchidos automaticamente. <a href="#" id="esquecer">Não sou eu – limpar</a></p>
 <label>Nome completo<input required name="technician" maxlength="120" autocomplete="name"></label>
@@ -106,6 +111,7 @@ legend{font-weight:700;padding:0 4px}
 <div id="mats"></div>
 <button type="button" id="addmat" class="sec">+ Adicionar material</button>
 <p class="nota">Ex.: lona, telhas, cesta básica. Informe item e quantidade.</p>
+<label>O que ainda falta ou a família precisa (opcional)<input id="pend" maxlength="300" placeholder="Ex.: 20 telhas, 2 colchões, corte de árvore"></label>
 </fieldset>
 <label>Fotos (até 14)<input id="fotos" type="file" accept="image/*" multiple></label>
 <label class="chk"><input type="checkbox" id="semFotos"> Sem fotos nesta visita</label>
@@ -147,7 +153,7 @@ function travar(v){fixos.forEach(n=>{const el=form.elements[n];if(el.tagName==='
 const EVENTO_FIXO=(new URLSearchParams(location.search).get('evento')||'').replace(/\s+/g,' ').trim().slice(0,150);
 function aplicarEvento(){if(!EVENTO_FIXO||(tipoSel()==='complemento'&&protOk))return;const el=form.elements.event;el.value=EVENTO_FIXO;el.readOnly=true}
 if(EVENTO_FIXO){const av=document.createElement('p');av.className='evento-fixo';av.innerHTML='Evento: <b></b>';av.querySelector('b').textContent=EVENTO_FIXO;document.getElementById('estado').before(av)}
-function atualizaTipo(){const t=tipoSel();boxProt.classList.toggle('oculto',t!=='complemento');
+function atualizaTipo(){const t=tipoSel();document.getElementById('boxPed').classList.toggle('oculto',t==='complemento');if(t==='complemento')limparSol();boxProt.classList.toggle('oculto',t!=='complemento');
  document.getElementById('boxSol').classList.toggle('oculto',t==='complemento');document.getElementById('boxRel').classList.toggle('oculto',t==='complemento');
  document.getElementById('boxConc').classList.toggle('oculto',t==='vistoria');
  if(t!=='complemento'){protOk='';achado.classList.add('oculto');document.getElementById('ficha').classList.add('oculto');travar(false)}aplicarEvento()}
@@ -157,6 +163,34 @@ motSel.onchange=()=>boxOutro.classList.toggle('oculto',motSel.value!=='Outro');
 refP.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('buscar').click()}});
 refP.addEventListener('change',()=>{if(refP.value.trim()&&refP.value.trim().toUpperCase()!==protOk)document.getElementById('buscar').click()});
 async function chamar(corpo){const r=await fetch(URL_ENVIO,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(corpo)});const j=await r.json();if(!j.ok)throw Error(j.erro||'Falha na comunicação.');return j}
+/* ---- pedido do cidadão (SOL/REG) ---- */
+const solP=document.getElementById('solProt'),achSol=document.getElementById('achadoSol'),pend=document.getElementById('pend');
+let solOk='',solNar='';
+function limparSol(){solOk='';solNar='';solP.value='';achSol.textContent='';achSol.classList.add('oculto')}
+function normSol(v){const p=v.trim().toUpperCase().replace(/\s+/g,'');if(/^\d{1,4}$/.test(p))return 'SOL-'+new Date().getFullYear()+'-'+('000'+p).slice(-4);const m=p.match(/^(SOL|REG)-?(\d{4})-?(\d{1,4})$/);return m?m[1]+'-'+m[2]+'-'+('000'+m[3]).slice(-4):p}
+solP.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('buscarSol').click()}});
+solP.addEventListener('input',()=>{solOk='';achSol.classList.add('oculto')});
+document.getElementById('buscarSol').onclick=async()=>{
+ const p=normSol(solP.value);if(!p){solP.focus();return}
+ solP.value=p;solOk='';achSol.classList.remove('oculto');achSol.textContent='Buscando…';const b=document.getElementById('buscarSol');b.disabled=true;
+ try{const d=(await chamar({acao:'buscarSolicitacao',chave:CHAVE,protocolo:p})).dados;if(solP.value!==p)return;
+  const m=(d.protocoloM19||'').match(/M19-\d{4}-\d{4}/g);
+  if(m){form.querySelector('[name=recordType][value=complemento]').checked=true;atualizaTipo();refP.value=m[m.length-1];await document.getElementById('buscar').onclick();
+   if(protOk)msg('O pedido '+d.protocolo+' já tem atendimento '+m[m.length-1]+'. Registre esta visita como complemento.','ok');return}
+  if(/^(Duplicad|Cancelad)/.test(d.situacao))throw Error('O pedido '+d.protocolo+' está como "'+d.situacao+'". Confira com a Defesa Civil antes de atender.');
+  const E=form.elements,por=(n,v)=>{E[n].value=String(v||'').slice(0,E[n].maxLength>0?E[n].maxLength:4000)};
+  if(!EVENTO_FIXO)por('event',d.evento);
+  const k=/Granizo/.test(d.problemas)?'Granizo':/Deslizamento/.test(d.problemas)?'Deslizamento':/Água entrou/.test(d.problemas)?'Alagamento':'';if(k)E.kind.value=k;
+  por('address',d.endereco);por('district',d.bairro);por('requester',d.nome);por('taxId',d.cpf);por('requestPhone',d.telefone);por('requestDate',d.recebidoEm);
+  if(!assNome.dataset.mexeu)assNome.value=E.requester.value;
+  if(/^https?:/.test(d.mapa||'')&&!E.lat.value)link.value=d.mapa;
+  const nar=['Pedido do cidadão '+d.protocolo+'.','Informado: '+d.problemas+'.',d.feridos==='Sim'?'HÁ FERIDOS.':'',d.desalojados==='Sim'?'Família precisou sair de casa.':'',d.referencia?'Referência: '+d.referencia+'.':'',d.relato].filter(Boolean).join(' ');
+  if(!E.requestNarrative.value.trim()||E.requestNarrative.value===solNar){por('requestNarrative',nar);solNar=E.requestNarrative.value}
+  solOk=d.protocolo;
+  achSol.textContent='✔ '+d.protocolo+' · '+d.nome+' · '+d.endereco+' – '+d.bairro+' · '+d.problemas+(d.prioridade?' · Prioridade '+d.prioridade:'')+(d.fotos||d.videos?' · '+d.fotos+' foto(s) e '+d.videos+' vídeo(s) do cidadão':'');
+ }catch(e){achSol.classList.remove('oculto');achSol.textContent=(e&&e.message&&e.message!=='Failed to fetch')?e.message:'Não foi possível consultar. Verifique a internet.'}
+ finally{b.disabled=false}
+};
 let buscando=false;const ficha=document.getElementById('ficha');
 const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kv=l=>'<dl>'+l.filter(x=>x[1]).map(x=>'<dt>'+esc(x[0])+'</dt><dd>'+x[1]+'</dd>').join('')+'</dl>';
@@ -245,6 +279,7 @@ form.onsubmit=async ev=>{
  ev.preventDefault();
  const t=tipoSel();
  if(t==='complemento'&&!protOk){msg('Busque e confirme o protocolo do atendimento antes de enviar.','erro');refP.focus();return}
+ if(t!=='complemento'&&solP.value.trim()&&!solOk){msg('Busque e confirme o pedido do cidadão ou apague o número.','erro');solP.focus();return}
  const falta=[...form.querySelectorAll('[required]')].find(el=>!el.value.trim());
  if(falta){msg('Preencha os campos obrigatórios.','erro');falta.focus();return}
  botao.disabled=true;msg('Enviando…');
@@ -258,9 +293,10 @@ form.onsubmit=async ev=>{
   const photos=[];for(const a of arqs)photos.push(await foto(a));
   const vazios=[...mats.querySelectorAll('.mat')].filter(d=>!(Number(d.querySelector('[data-k=qty]').value)>0));if(vazios.length)throw Error('Informe a quantidade de cada material ou remova o item.');
   travar(false);const dados={...Object.fromEntries(new FormData(form)),photos,id,materials:lerMats(),deliveryStatus:entrega.value,recordType:t,refProtocol:protOk,semFotos:semF.checked&&!arqs.length?'sim':'',motivoSemFotos:motivo,concluido:document.getElementById('concluido').checked?'sim':'',...assDados()};if(t==='complemento')travar(true);
-  const j=await chamar({chave:CHAVE,dados});
-  guardarMeus(dados);form.reset();preencherMeus();mats.innerHTML='';protOk='';achado.classList.add('oculto');document.getElementById('ficha').classList.add('oculto');travar(false);boxMot.classList.add('oculto');atualizaTipo();gpsStatus.textContent='Você também pode digitar as coordenadas.';setDate();id=crypto.randomUUID();linkAuto=true;assNome.value='';delete assNome.dataset.mexeu;assNao.checked=false;assTam();
-  msg('Registro recebido. Protocolo: '+j.protocolo+'. Anote o número para as próximas visitas.','ok');
+  const falt=pend.value.trim();if(falt){const x='Ainda falta: '+falt;dados.findings=dados.findings.slice(0,4000-x.length-1)+(dados.findings?'\n':'')+x}
+  const j=await chamar({chave:CHAVE,dados,solProtocolo:solOk,pendencias:falt});
+  guardarMeus(dados);form.reset();limparSol();preencherMeus();mats.innerHTML='';protOk='';achado.classList.add('oculto');document.getElementById('ficha').classList.add('oculto');travar(false);boxMot.classList.add('oculto');atualizaTipo();gpsStatus.textContent='Você também pode digitar as coordenadas.';setDate();id=crypto.randomUUID();linkAuto=true;assNome.value='';delete assNome.dataset.mexeu;assNao.checked=false;assTam();
+  msg('Registro recebido. Protocolo: '+j.protocolo+'. Anote o número para as próximas visitas.'+((j.vinculados||[]).length?' Pedido '+j.vinculados.join(', ')+' atualizado.':'')+(j.avisoLigacao?' ATENÇÃO: '+j.avisoLigacao:''),j.avisoLigacao?'erro':'ok');
  }catch(e){msg((e&&e.message&&e.message!=='Failed to fetch')?e.message:'Falha no envio. Verifique a internet e tente novamente com esta ficha aberta.','erro')}
  finally{botao.disabled=!CHAVE;window.scrollTo(0,0)}
 };
