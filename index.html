@@ -300,6 +300,8 @@ form.onsubmit=async ev=>{
  }catch(e){msg((e&&e.message&&e.message!=='Failed to fetch')?e.message:'Falha no envio. Verifique a internet e tente novamente com esta ficha aberta.','erro')}
  finally{botao.disabled=!CHAVE;window.scrollTo(0,0)}
 };
+// Link de um pedido: ?sol=SOL-2026-0001 já abre com os dados do cidadão
+{const s=(new URLSearchParams(location.search).get('sol')||'').trim().slice(0,20);if(CHAVE&&s){solP.value=s;document.getElementById('buscarSol').click()}}
 }
 </script>
 </body>
