@@ -104,7 +104,7 @@ function doGet() { return soJson_({ ok: true, servico: 'Solicitações – Defes
 function doPost(e) {
   try {
     const q = JSON.parse(e.postData.contents || '{}');
-    const acoes = { textos: soTextos_, enviar: soEnviar_, registrar: rgRegistrar_, upIni: soUpIni_, upParte: soUpParte_, consulta: soConsulta_, ligBuscar: ligBuscar_, ligVincular: ligVincular_, ligPainel: ligPainel_, ligFotos: ligFotos_ };
+    const acoes = { textos: soTextos_, enviar: soEnviar_, registrar: rgRegistrar_, upIni: soUpIni_, upParte: soUpParte_, consulta: soConsulta_, ligBuscar: ligBuscar_, ligVincular: ligVincular_, ligPainel: ligPainel_, ligFotos: ligFotos_, ligEditar: ligEditar_ };
     if (!acoes[q.acao]) throw Error('Ação desconhecida.');
     return soJson_(Object.assign({ ok: true }, acoes[q.acao](q, q.acao === 'textos' ? null : soCfg_())));
   } catch (err) {
@@ -433,4 +433,51 @@ function ligFotos_(q, cfg) {
   const fotos = (ped.length ? UrlFetchApp.fetchAll(ped) : []).filter(function (x) { return x.getResponseCode() === 200 && /^image\//.test(x.getHeaders()['Content-Type'] || ''); })
     .map(function (x) { return 'data:' + x.getHeaders()['Content-Type'] + ';base64,' + Utilities.base64Encode(x.getContent()); });
   return { fotos: fotos };
+}
+
+/* ---------- Edição pelo painel: corrige o cadastro e acrescenta complemento. ----------
+ * Nada se perde: o valor antigo de cada campo alterado fica escrito em "Observações da equipe".
+ * Se outra pessoa mudou o mesmo campo depois que a tela foi aberta, recusa e pede para atualizar. */
+const LIG_EDITA = { nome: ['Nome', 120], telefone: ['Telefone / WhatsApp', 30], endereco: ['Endereço', 220], bairro: ['Bairro / localidade', 120], referencia: ['Ponto de referência', 200],
+  problemas: ['Problemas informados', 400], feridos: ['Feridos', 5], desalojados: ['Desalojados / desabrigados', 5], prioridade: ['Prioridade', 10], situacao: ['Situação', 60] };
+function ligEditar_(q, cfg) {
+  ligAutoriza_(q);
+  const t = function (v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().replace(/^[=+\-@]+/, '').slice(0, n); };
+  const prot = ligProt_(q.protocolo), a = ligAbas_(cfg).filter(function (x) { return x.tipo === prot.slice(0, 3); })[0];
+  const quem = t(q.quem, 80), compl = t(q.complemento, 2000), falta = t(q.falta, 500), novo = q.novo || {}, antes = q.antes || {};
+  if (quem.length < 3) throw Error('Informe quem está fazendo a alteração.');
+  const cache = CacheService.getScriptCache(), kEnv = 'LIGED_' + t(q.envio, 60);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (q.envio && cache.get(kEnv)) return { alterados: JSON.parse(cache.get(kEnv)) };
+    const row = a ? soLinha_(a.sh, prot) : 0;
+    if (!row) throw Error('Pedido ' + prot + ' não encontrado.');
+    const linha = a.sh.getRange(row, 1, 1, a.CABEC.length).getValues()[0], mud = [];
+    Object.keys(LIG_EDITA).forEach(function (k) {
+      if (!Object.prototype.hasOwnProperty.call(novo, k)) return;
+      let col = LIG_EDITA[k][0]; if (k === 'problemas' && a.tipo === 'REG') col = 'Danos informados';
+      if (!a.COL[col]) return;
+      const v = t(novo[k], LIG_EDITA[k][1]), atual = String(linha[a.COL[col] - 1] == null ? '' : linha[a.COL[col] - 1]);
+      if (v === t(atual, 5000)) return;
+      if (t(antes[k], 5000) !== t(atual, 5000)) throw Error('Outra pessoa já mudou "' + col + '" neste pedido. Feche, toque em Atualizar e confira antes de salvar.');
+      if (['nome', 'telefone', 'endereco', 'bairro', 'problemas'].indexOf(k) >= 0 && !v) throw Error('O campo "' + col + '" não pode ficar vazio.');
+      if (k === 'telefone' && v.replace(/\D/g, '').length < 10) throw Error('Informe o telefone com DDD.');
+      if (k === 'situacao' && (a.tipo === 'SOL' ? SO.SITUACOES : RG.SITUACOES).indexOf(v) < 0) throw Error('Situação inválida.');
+      if ((k === 'feridos' || k === 'desalojados') && ['Sim', 'Não'].indexOf(v) < 0) throw Error('Use Sim ou Não em "' + col + '".');
+      if (k === 'prioridade' && ['ALTA', 'Média', 'Normal'].indexOf(v) < 0) throw Error('Prioridade inválida.');
+      mud.push({ col: col, de: atual, para: v });
+    });
+    if (!mud.length && !compl && !falta) throw Error('Nada foi alterado.');
+    if (a.tipo === 'SOL') ligLista_(cfg);
+    // Primeiro a anotação (com os valores antigos), depois os campos.
+    const cObs = a.sh.getRange(row, a.COL['Observações da equipe']), obs = String(cObs.getValue() || '');
+    const nota = [Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') + ' – Painel (' + quem + ')', compl.replace(/[.\s]+$/, ''),
+      mud.map(function (m) { return m.col + ': de "' + (t(m.de, 300) || 'vazio') + '" para "' + (m.para || 'vazio') + '"'; }).join('; '), falta ? 'Falta: ' + falta : ''].filter(Boolean).join('. ');
+    cObs.setValue(obs ? obs + '\n' + nota : nota);
+    mud.forEach(function (m) { a.sh.getRange(row, a.COL[m.col]).setValue(m.para); });
+    SpreadsheetApp.flush();
+    const cols = mud.map(function (m) { return m.col; });
+    if (q.envio) cache.put(kEnv, JSON.stringify(cols), 21600);
+    return { alterados: cols };
+  } finally { lock.releaseLock(); }
 }
