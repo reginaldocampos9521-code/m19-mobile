@@ -17,7 +17,7 @@ const SO = {
   EVENTO: 'Sem evento em andamento',
   EMAIL_AVISO: 'defesacivil@santacruz.rs.gov.br, defesacivil.santacruzdosul@gmail.com',
   MAX_ARQ: 15,
-  SITUACOES: ['Nova', 'Em análise', 'Encaminhada para vistoria', 'Em atendimento (ver M19)', 'Atendida (ver M19)', 'Duplicada', 'Sem necessidade de atendimento', 'Cancelada'],
+  SITUACOES: ['Nova', 'Em análise', 'Encaminhada para vistoria', 'Em atendimento (ver M19)', 'Atendida (ver M19)', 'Duplicada', 'Sem necessidade de atendimento', 'Não encontrada (arquivada)', 'Cancelada'],
   CABEC: ['Protocolo', 'Recebido em', 'Evento', 'Situação', 'Prioridade', 'Nome', 'Telefone / WhatsApp', 'CPF', 'Endereço', 'Bairro / localidade',
     'Ponto de referência', 'Localização (mapa)', 'Problemas informados', 'Feridos', 'Desalojados / desabrigados', 'Relato',
     'Fotos', 'Vídeos', 'Pasta dos arquivos', 'Protocolo M19', 'Atendido por', 'Observações da equipe'],
@@ -104,7 +104,7 @@ function doGet() { return soJson_({ ok: true, servico: 'Solicitações – Defes
 function doPost(e) {
   try {
     const q = JSON.parse(e.postData.contents || '{}');
-    const acoes = { textos: soTextos_, enviar: soEnviar_, registrar: rgRegistrar_, upIni: soUpIni_, upParte: soUpParte_, consulta: soConsulta_, ligBuscar: ligBuscar_, ligVincular: ligVincular_, ligPainel: ligPainel_, ligFotos: ligFotos_, ligEditar: ligEditar_ };
+    const acoes = { textos: soTextos_, enviar: soEnviar_, registrar: rgRegistrar_, upIni: soUpIni_, upParte: soUpParte_, consulta: soConsulta_, ligBuscar: ligBuscar_, ligVincular: ligVincular_, ligPainel: ligPainel_, ligFotos: ligFotos_, ligEditar: ligEditar_, ligIncluir: ligIncluir_ };
     if (!acoes[q.acao]) throw Error('Ação desconhecida.');
     return soJson_(Object.assign({ ok: true }, acoes[q.acao](q, q.acao === 'textos' ? null : soCfg_())));
   } catch (err) {
@@ -324,13 +324,14 @@ function ligAutoriza_(q) {
 }
 /* Acrescenta "Em atendimento (ver M19)" na lista de situações da planilha, uma única vez. */
 function ligLista_(cfg) {
-  if (cfg.p.getProperty('LIG_LISTA')) return;
+  if (cfg.p.getProperty('LIG_LISTA') === '2') return;
   const col = cfg.sh.getRange(2, SOCOL['Situação'], 2000, 1);
   col.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(SO.SITUACOES, true).build());
   const regras = cfg.sh.getConditionalFormatRules();
   regras.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Em atendimento (ver M19)').setBackground('#e8f0fe').setFontColor('#1a3d8f').setRanges([col]).build());
+  regras.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Não encontrada (arquivada)').setBackground('#f5f5f5').setFontColor('#555555').setRanges([col]).build());
   cfg.sh.setConditionalFormatRules(regras);
-  cfg.p.setProperty('LIG_LISTA', '1');
+  cfg.p.setProperty('LIG_LISTA', '2');
 }
 function ligProt_(p) {
   const m = String(p || '').toUpperCase().replace(/\s+/g, '').match(/^(SOL|REG)-(\d{4})-(\d{1,4})$/);
@@ -492,5 +493,44 @@ function ligEditar_(q, cfg) {
     const cols = mud.map(function (m) { return m.col; });
     if (q.envio) cache.put(kEnv, JSON.stringify(cols), 21600);
     return { alterados: cols };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Inclusão pela equipe: atendimentos anotados em papel, por telefone ou WhatsApp. ----------
+ * Aceita cadastro incompleto (sem telefone ou sem número da casa). Não manda e-mail.
+ * Cada item traz um código próprio (ex.: R063), gravado em "Observações da equipe":
+ * se o mesmo código vier de novo, devolve o protocolo que já existe em vez de duplicar. */
+function ligIncluir_(q, cfg) {
+  const itens = Array.isArray(q.itens) ? q.itens : [];
+  if (!itens.length || itens.length > 60) throw Error('Envie de 1 a 60 atendimentos por vez.');
+  if (cfg.sh.getLastRow() < 2) throw Error('Planilha sem pedidos para conferir a chave.');
+  ligChavePainel_(q, String(cfg.sh.getRange(2, 1, 1, 1).getValues()[0][0]));
+  const t = function (v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().replace(/^[=+\-@]+/, '').slice(0, n); };
+  const quem = t(q.quem, 80); if (quem.length < 3) throw Error('Informe quem está incluindo.');
+  itens.forEach(function (x) {
+    if (!/^[A-Z]\d{3}$/.test(String(x.codigo || ''))) throw Error('Código inválido: ' + t(x.codigo, 20));
+    if (!t(x.nome, 120) || !t(x.endereco, 220) || !t(x.problemas, 400)) throw Error('Faltam nome, endereço ou problema em ' + x.codigo + '.');
+    if (SO.SITUACOES.indexOf(x.situacao) < 0) throw Error('Situação inválida em ' + x.codigo + '.');
+    if (['ALTA', 'Média', 'Normal'].indexOf(x.prioridade) < 0) throw Error('Prioridade inválida em ' + x.codigo + '.');
+  });
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    ligLista_(cfg);
+    const ja = {};
+    cfg.sh.getRange(2, 1, cfg.sh.getLastRow() - 1, SO.CABEC.length).getValues().forEach(function (v) {
+      const m = String(v[SOCOL['Observações da equipe'] - 1]).match(/Código da relação: ([A-Z]\d{3})/); if (m) ja[m[1]] = String(v[0]); });
+    const agora = new Date(), hora = Utilities.formatDate(agora, 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'), linhas = [], saida = {};
+    itens.forEach(function (x) {
+      if (ja[x.codigo]) { saida[x.codigo] = ja[x.codigo]; return; }
+      const prot = soProximo_(cfg.p); ja[x.codigo] = saida[x.codigo] = prot;
+      const nota = [hora + ' – Painel (' + quem + '). Código da relação: ' + x.codigo, t(x.nota, 1500).replace(/[.\s]+$/, ''), t(x.falta, 500) ? 'Falta: ' + t(x.falta, 500) : ''].filter(Boolean).join('. ');
+      const o = { 'Protocolo': prot, 'Recebido em': agora, 'Evento': t(x.evento, 120), 'Situação': x.situacao, 'Prioridade': x.prioridade, 'Nome': t(x.nome, 120), 'Telefone / WhatsApp': t(x.telefone, 60),
+        'Endereço': t(x.endereco, 220), 'Bairro / localidade': t(x.bairro, 120) || 'Bairro a informar', 'Ponto de referência': t(x.referencia, 200), 'Problemas informados': t(x.problemas, 400),
+        'Feridos': 'Não', 'Desalojados / desabrigados': x.desalojados === 'Sim' ? 'Sim' : 'Não', 'Relato': t(x.relato, 2000), 'Fotos': 0, 'Vídeos': 0, 'Atendido por': t(x.atendido, 120), 'Observações da equipe': nota };
+      linhas.push(SO.CABEC.map(function (c) { return o[c] == null ? '' : o[c]; }));
+    });
+    if (linhas.length) cfg.sh.getRange(cfg.sh.getLastRow() + 1, 1, linhas.length, SO.CABEC.length).setValues(linhas);
+    SpreadsheetApp.flush();
+    return { incluidos: saida, novos: linhas.length };
   } finally { lock.releaseLock(); }
 }
