@@ -440,8 +440,21 @@ function ligFotos_(q, cfg) {
  * Se outra pessoa mudou o mesmo campo depois que a tela foi aberta, recusa e pede para atualizar. */
 const LIG_EDITA = { nome: ['Nome', 120], telefone: ['Telefone / WhatsApp', 30], endereco: ['Endereço', 220], bairro: ['Bairro / localidade', 120], referencia: ['Ponto de referência', 200],
   problemas: ['Problemas informados', 400], feridos: ['Feridos', 5], desalojados: ['Desalojados / desabrigados', 5], prioridade: ['Prioridade', 10], situacao: ['Situação', 60] };
+/* O painel chama este servidor direto com a chave do link. Quem confere a chave é o M19 (endereço fixo):
+ * ele só devolve o pedido se a chave estiver ativa. A chave não fica guardada aqui. */
+function ligChavePainel_(q, prot) {
+  let ok = false;
+  if (/^[0-9a-f]{48}$/.test(String(q.chave || ''))) {
+    try {
+      const r = UrlFetchApp.fetch(LIG_M19, { method: 'post', contentType: 'text/plain;charset=utf-8', muteHttpExceptions: true,
+        payload: JSON.stringify({ acao: 'buscarSolicitacao', chave: q.chave, protocolo: prot }) });
+      const j = JSON.parse(r.getContentText()); ok = j.ok === true && !!j.dados && j.dados.protocolo === prot;
+    } catch (e) { console.error('Chave do painel', e); }
+  }
+  if (!ok) throw Error('Não foi possível conferir a chave do painel. Tente salvar de novo.');
+}
 function ligEditar_(q, cfg) {
-  ligAutoriza_(q);
+  ligChavePainel_(q, ligProt_(q.protocolo));
   const t = function (v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().replace(/^[=+\-@]+/, '').slice(0, n); };
   const prot = ligProt_(q.protocolo), a = ligAbas_(cfg).filter(function (x) { return x.tipo === prot.slice(0, 3); })[0];
   const quem = t(q.quem, 80), compl = t(q.complemento, 2000), falta = t(q.falta, 500), novo = q.novo || {}, antes = q.antes || {};

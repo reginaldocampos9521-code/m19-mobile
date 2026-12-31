@@ -32,10 +32,6 @@ function ligRota_(req) {
     if (req.acao === 'painelLaudo') return ligLaudo_(req.protocolo);
     return ligPainelM19_();
   }
-  if (req.acao === 'painelEditar') {
-    if (!valida_(req.chave)) throw Error('Link inválido ou desativado.');
-    return { ok: true, alterados: ligChamar_({ acao: 'ligEditar', protocolo: req.protocolo, novo: req.novo, antes: req.antes, complemento: req.complemento, falta: req.falta, quem: req.quem, envio: req.envio }).alterados };
-  }
   if (req.acao) return null;
   // Envio de visita: primeiro grava no M19; a ligação vem depois e nunca derruba o registro.
   const resp = { ok: true, protocolo: enviarVistoria(req.chave, req.dados) };
