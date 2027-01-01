@@ -11,6 +11,68 @@
  * Para trocar o evento que aparece nos registros: altere SO.EVENTO e salve (não precisa reimplantar
  * se usar "Gerenciar implantações > Nova versão").
  * ========================================================================== */
+/* Moradores (base para informações ao Estado e laudos sociais). Colunas novas sempre no FIM das abas. */
+const MO = {
+  FAIXAS: ['0 a 6 anos', '7 a 11 anos', '12 a 17 anos', '18 a 59 anos', '60 a 79 anos', '80 anos ou mais']
+};
+MO.CABEC = ['Pessoas na casa'].concat(MO.FAIXAS, ['Pessoas fora de casa', 'Onde estão', 'Moradores informados em']);
+MO.ONDE = ['Casa de parentes ou amigos', 'Abrigo', 'Outro lugar', 'Já voltaram para casa'];
+/* Cria as colunas que faltam no fim da aba. Se já houver outra coisa escrita ali, para sem apagar nada. */
+function moColunas_(sh, cabec) {
+  if (sh.getMaxColumns() < cabec.length) sh.insertColumnsAfter(sh.getMaxColumns(), cabec.length - sh.getMaxColumns());
+  const ini = cabec.length - MO.CABEC.length + 1, r = sh.getRange(1, ini, 1, MO.CABEC.length), at = r.getValues()[0];
+  at.forEach(function (x, i) { if (x !== '' && x !== MO.CABEC[i]) throw Error('A coluna "' + x + '" da aba "' + sh.getName() + '" ocupa o lugar de "' + MO.CABEC[i] + '". Mova antes de continuar.'); });
+  if (at.join('') === MO.CABEC.join('')) return;
+  r.setNumberFormat('@').setValues([MO.CABEC]).setFontWeight('bold').setBackground('#1f2f6b').setFontColor('#ffffff').setWrap(true);
+}
+/* Execute uma vez antes de publicar a nova versão. */
+function configurarMoradores() {
+  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SO_PLANILHA'));
+  moColunas_(ss.getSheetByName('Solicitações'), SO.CABEC);
+  const rg = ss.getSheetByName(RG.ABA); if (rg) moColunas_(rg, RG.CABEC);
+  console.log('Colunas de moradores prontas.');
+}
+/* Lê e confere o que veio da página. Página antiga (sem estes campos) continua funcionando. */
+function moLer_(q) {
+  const vazio = { total: '', linha: MO.CABEC.map(function () { return ''; }), texto: '' };
+  if (q.moradores === undefined || q.moradores === null || q.moradores === '') return vazio;
+  const num = function (x) { const n = Number(x); if (!(n >= 0 && n <= 99 && n % 1 === 0)) throw Error('Confira a quantidade de pessoas na casa.'); return n; };
+  const total = num(q.moradores), id = MO.FAIXAS.map(function (f, i) { return num((Array.isArray(q.idades) ? q.idades : [])[i] || 0); });
+  if (id.reduce(function (a, b) { return a + b; }, 0) !== total) throw Error('A soma das idades precisa dar o total de pessoas na casa.');
+  return { total: total, linha: [total].concat(id, ['', '', moAgora_()]),
+    texto: MO.FAIXAS.map(function (f, i) { return id[i] ? f + ': ' + id[i] : ''; }).filter(Boolean).join('; ') };
+}
+function moAgora_() { return Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'); }
+/* Código do link de cada família: sem ele ninguém altera o pedido de outra casa. */
+function moCodigo_(prot, p) {
+  let s = p.getProperty('MO_SEGREDO');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('MO_SEGREDO', s); }
+  return Utilities.computeHmacSha256Signature(prot, s).slice(0, 8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+/* Resposta da página curta /moradores/. Vale a última. Não devolve nenhum dado do pedido. */
+function moFamilia_(q, cfg) {
+  const prot = ligProt_(q.protocolo);
+  if (String(q.codigo || '') !== moCodigo_(prot, cfg.p)) throw Error('Link inválido.');
+  const m = moLer_(q); if (!m.total) throw Error('Informe quantas pessoas moram na casa.');
+  const fora = Number(q.fora) || 0;
+  if (fora < 0 || fora > m.total || fora % 1) throw Error('Confira quantas pessoas saíram de casa.');
+  if (fora && MO.ONDE.indexOf(q.onde) < 0) throw Error('Informe onde estão as pessoas que saíram.');
+  const a = ligAbas_(cfg).filter(function (x) { return x.tipo === prot.slice(0, 3); })[0];
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const row = a ? soLinha_(a.sh, prot) : 0; if (!row) throw Error('Pedido não encontrado.');
+    const l = m.linha.slice(); l[7] = fora; l[8] = fora ? q.onde : '';
+    a.sh.getRange(row, a.COL['Pessoas na casa'], 1, l.length).setValues([l]);
+    if (fora && a.COL['Desalojados / desabrigados']) a.sh.getRange(row, a.COL['Desalojados / desabrigados']).setValue('Sim');
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  return { recebido: true };
+}
+function moEmail_(m) { return [['Pessoas na casa', m.total], ['Idades', m.texto]]; }
+/* Resumo para o painel e para a busca do M19. */
+function moResumo_(g) {
+  return { moradores: String(g('Pessoas na casa')), fora: String(g('Pessoas fora de casa')), onde: String(g('Onde estão')), idades: MO.FAIXAS.map(function (f) { return Number(g(f)) ? f + ': ' + g(f) : ''; }).filter(Boolean).join('; ') };
+}
 const SO = {
   RAIZ: 'SOLICITACOES_DEFESA_CIVIL',
   PLANILHA: 'Solicitações de Atendimento – Defesa Civil',
@@ -20,7 +82,7 @@ const SO = {
   SITUACOES: ['Nova', 'Em análise', 'Encaminhada para vistoria', 'Em atendimento (ver M19)', 'Atendida (ver M19)', 'Duplicada', 'Sem necessidade de atendimento', 'Não encontrada (arquivada)', 'Cancelada'],
   CABEC: ['Protocolo', 'Recebido em', 'Evento', 'Situação', 'Prioridade', 'Nome', 'Telefone / WhatsApp', 'CPF', 'Endereço', 'Bairro / localidade',
     'Ponto de referência', 'Localização (mapa)', 'Problemas informados', 'Feridos', 'Desalojados / desabrigados', 'Relato',
-    'Fotos', 'Vídeos', 'Pasta dos arquivos', 'Protocolo M19', 'Atendido por', 'Observações da equipe'],
+    'Fotos', 'Vídeos', 'Pasta dos arquivos', 'Protocolo M19', 'Atendido por', 'Observações da equipe'].concat(MO.CABEC),
   PROBLEMAS: ['Destelhamento ou telhado danificado', 'Queda de árvore', 'Fios ou poste caídos', 'Água entrou na casa / alagamento',
     'Rachadura, parede ou muro com risco', 'Deslizamento de terra', 'Granizo', 'Outro']
 };
@@ -37,7 +99,7 @@ const RG = {
   },
   CABEC: ['Protocolo', 'Recebido em', 'Evento', 'Data informada do evento', 'Situação', 'Categorias', 'Nome', 'Telefone / WhatsApp', 'CPF', 'Endereço', 'Bairro / localidade',
     'Ponto de referência', 'Localização (mapa)', 'Danos informados', 'Situação do reparo', 'Ainda há risco', 'Famílias afetadas', 'Prejuízo estimado (R$)', 'Relato',
-    'Fotos', 'Vídeos', 'Pasta dos arquivos', 'Encaminhado para', 'Documento de encaminhamento', 'Usado no S2ID (registro nº)', 'Protocolo M19', 'Observações da equipe']
+    'Fotos', 'Vídeos', 'Pasta dos arquivos', 'Encaminhado para', 'Documento de encaminhamento', 'Usado no S2ID (registro nº)', 'Protocolo M19', 'Observações da equipe'].concat(MO.CABEC)
 };
 const RGCOL = {}; RG.CABEC.forEach(function (c, i) { RGCOL[c] = i + 1; });
 
@@ -53,6 +115,7 @@ function configurarSolicitacoes() {
   if (!ss) { ss = SpreadsheetApp.create(SO.PLANILHA); DriveApp.getFileById(ss.getId()).moveTo(raiz); }
   let sh = ss.getSheetByName('Solicitações');
   if (!sh) { sh = ss.getSheets()[0]; sh.setName('Solicitações'); }
+  if (sh.getMaxColumns() < SO.CABEC.length) sh.insertColumnsAfter(sh.getMaxColumns(), SO.CABEC.length - sh.getMaxColumns());
   sh.getRange(1, 1, 1, SO.CABEC.length).setValues([SO.CABEC]).setFontWeight('bold').setBackground('#1f2f6b').setFontColor('#ffffff').setWrap(true);
   sh.setFrozenRows(1); sh.setFrozenColumns(1);
   sh.getRange(2, SOCOL['Situação'], 2000, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(SO.SITUACOES, true).build());
@@ -80,6 +143,7 @@ function rgCfg_(cfg) {
   let sh = cfg.ss.getSheetByName(RG.ABA);
   if (!sh) {
     sh = cfg.ss.insertSheet(RG.ABA);
+    if (sh.getMaxColumns() < RG.CABEC.length) sh.insertColumnsAfter(sh.getMaxColumns(), RG.CABEC.length - sh.getMaxColumns());
     sh.getRange(1, 1, 1, RG.CABEC.length).setValues([RG.CABEC]).setFontWeight('bold').setBackground('#1f2f6b').setFontColor('#ffffff').setWrap(true);
     sh.setFrozenRows(1); sh.setFrozenColumns(1);
     sh.getRange(2, RGCOL['Situação'], 3000, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(RG.SITUACOES, true).build());
@@ -104,7 +168,7 @@ function doGet() { return soJson_({ ok: true, servico: 'Solicitações – Defes
 function doPost(e) {
   try {
     const q = JSON.parse(e.postData.contents || '{}');
-    const acoes = { textos: soTextos_, enviar: soEnviar_, registrar: rgRegistrar_, upIni: soUpIni_, upParte: soUpParte_, consulta: soConsulta_, ligBuscar: ligBuscar_, ligVincular: ligVincular_, ligPainel: ligPainel_, ligFotos: ligFotos_, ligEditar: ligEditar_, ligIncluir: ligIncluir_ };
+    const acoes = { textos: soTextos_, enviar: soEnviar_, registrar: rgRegistrar_, upIni: soUpIni_, upParte: soUpParte_, consulta: soConsulta_, familia: moFamilia_, ligBuscar: ligBuscar_, ligVincular: ligVincular_, ligPainel: ligPainel_, ligFotos: ligFotos_, ligEditar: ligEditar_, ligIncluir: ligIncluir_ };
     if (!acoes[q.acao]) throw Error('Ação desconhecida.');
     return soJson_(Object.assign({ ok: true }, acoes[q.acao](q, q.acao === 'textos' ? null : soCfg_())));
   } catch (err) {
@@ -133,6 +197,7 @@ function soEnviar_(q, cfg) {
   const temGps = isFinite(r.lat) && isFinite(r.lon) && Math.abs(r.lat) <= 90 && Math.abs(r.lon) <= 180 && (r.lat || r.lon);
   if (r.linkLocal && !/^https?:\/\//i.test(r.linkLocal)) r.linkLocal = '';
   const mapa = r.linkLocal || (temGps ? 'https://maps.google.com/?q=' + r.lat + ',' + r.lon : '');
+  const mo = moLer_(q);
   // Evita envio repetido do mesmo telefone em 2 minutos.
   const cache = CacheService.getScriptCache(), kTel = 'SO_TEL_' + r.telefone.replace(/\D/g, '');
   const ant = cache.get(kTel); if (ant) return JSON.parse(ant);
@@ -146,7 +211,7 @@ function soEnviar_(q, cfg) {
     const linha = [prot, new Date(), SO.EVENTO, 'Nova', prio, r.nome, r.telefone, r.cpf ? soCpfFmt_(r.cpf) : '',
       r.endereco + (r.numero ? ', ' + r.numero : ''), r.bairro, r.referencia, mapa,
       r.problemas.map(function (x) { return x === 'Outro' && r.outro ? 'Outro: ' + r.outro : x; }).join('; '), r.feridos, r.desalojados, r.relato,
-      0, 0, pasta.getUrl(), '', '', ''];
+      0, 0, pasta.getUrl(), '', '', ''].concat(mo.linha);
     cfg.sh.appendRow(linha);
     SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
@@ -158,7 +223,7 @@ function soEnviar_(q, cfg) {
     ['Protocolo', prot], ['Evento', SO.EVENTO], ['Nome', r.nome], ['Telefone / WhatsApp', r.telefone], ['CPF', r.cpf ? soCpfFmt_(r.cpf) : ''],
     ['Endereço', r.endereco + (r.numero ? ', ' + r.numero : '')], ['Bairro / localidade', r.bairro], ['Ponto de referência', r.referencia],
     ['Problemas informados', r.problemas.map(function (x) { return x === 'Outro' && r.outro ? 'Outro: ' + r.outro : x; }).join('; ')],
-    ['Feridos', r.feridos], ['Desalojados / desabrigados', r.desalojados], ['Relato', r.relato]], mapa, pasta.getUrl(), cfg.ss.getUrl());
+    ['Feridos', r.feridos], ['Desalojados / desabrigados', r.desalojados], ['Relato', r.relato]].concat(moEmail_(mo)), mapa, pasta.getUrl(), cfg.ss.getUrl());
   return resp;
 }
 
@@ -182,6 +247,7 @@ function rgRegistrar_(q, cfg) {
   if (!q.aceite) throw Error('É preciso confirmar a declaração no fim do formulário.');
   const temGps = isFinite(r.lat) && isFinite(r.lon) && Math.abs(r.lat) <= 90 && Math.abs(r.lon) <= 180 && (r.lat || r.lon);
   const mapa = temGps ? 'https://maps.google.com/?q=' + r.lat + ',' + r.lon : '';
+  const mo = moLer_(q);
   const cats = Object.keys(RG.DANOS).filter(function (k) { return RG.DANOS[k].some(function (d) { return r.danos.indexOf(d) >= 0; }); });
   const cache = CacheService.getScriptCache(), kTel = 'RG_TEL_' + r.telefone.replace(/\D/g, '') + '_' + fgHash_(r.endereco + r.evento);
   const ant = cache.get(kTel); if (ant) return JSON.parse(ant);
@@ -194,7 +260,7 @@ function rgRegistrar_(q, cfg) {
     pasta = rg.pasta.createFolder(prot + ' – ' + r.endereco + (r.numero ? ', ' + r.numero : '') + ' – ' + r.bairro);
     rg.sh.appendRow([prot, new Date(), r.evento, r.dataEvento, 'Novo', cats.join('; ') || 'Outro', r.nome, r.telefone, r.cpf ? soCpfFmt_(r.cpf) : '',
       r.endereco + (r.numero ? ', ' + r.numero : ''), r.bairro, r.referencia, mapa, r.danos.concat(r.outro ? ['Outro: ' + r.outro] : []).join('; '),
-      r.reparo, r.risco, r.familias || '', r.prejuizo, r.relato, 0, 0, pasta.getUrl(), '', '', '', '', '']);
+      r.reparo, r.risco, r.familias || '', r.prejuizo, r.relato, 0, 0, pasta.getUrl(), '', '', '', '', ''].concat(mo.linha));
     SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
   const segredo = Utilities.getUuid();
@@ -206,7 +272,7 @@ function rgRegistrar_(q, cfg) {
     ['CPF', r.cpf ? soCpfFmt_(r.cpf) : ''], ['Endereço', r.endereco + (r.numero ? ', ' + r.numero : '')], ['Bairro / localidade', r.bairro],
     ['Ponto de referência', r.referencia], ['Danos informados', r.danos.concat(r.outro ? ['Outro: ' + r.outro] : []).join('; ')],
     ['Situação do reparo', r.reparo], ['Ainda há risco', r.risco], ['Famílias afetadas', r.familias || ''], ['Prejuízo estimado (R$)', r.prejuizo],
-    ['Relato', r.relato]], mapa, pasta.getUrl(), cfg.ss.getUrl());
+    ['Relato', r.relato]].concat(moEmail_(mo)), mapa, pasta.getUrl(), cfg.ss.getUrl());
   return resp;
 }
 /* Cópia de tudo o que o cidadão preencheu, por e-mail para a Defesa Civil. Fotos e vídeos ficam na pasta (chegam logo depois). */
@@ -411,10 +477,10 @@ function ligPainel_(q, cfg) {
       if (!v[0]) return;
       const g = function (c) { const x = a.COL[c] ? v[a.COL[c] - 1] : ''; return x == null ? '' : x; };
       const rec = g('Recebido em');
-      itens.push({ tipo: a.tipo, protocolo: String(v[0]), em: rec instanceof Date ? rec.getTime() : 0, evento: String(g('Evento')), situacao: String(g('Situação')), prioridade: String(g('Prioridade')),
+      itens.push(Object.assign(moResumo_(g), { codFamilia: moCodigo_(String(v[0]), cfg.p), tipo: a.tipo, protocolo: String(v[0]), em: rec instanceof Date ? rec.getTime() : 0, evento: String(g('Evento')), situacao: String(g('Situação')), prioridade: String(g('Prioridade')),
         nome: String(g('Nome')), telefone: String(g('Telefone / WhatsApp')), endereco: String(g('Endereço')), bairro: String(g('Bairro / localidade')), referencia: String(g('Ponto de referência')),
         mapa: String(g('Localização (mapa)')), problemas: String(g('Problemas informados') || g('Danos informados')), feridos: String(g('Feridos')), desalojados: String(g('Desalojados / desabrigados')),
-        relato: String(g('Relato')), fotos: Number(g('Fotos')) || 0, videos: Number(g('Vídeos')) || 0, m19: String(g('Protocolo M19')), atendido: String(g('Atendido por')), obs: String(g('Observações da equipe')) });
+        relato: String(g('Relato')), fotos: Number(g('Fotos')) || 0, videos: Number(g('Vídeos')) || 0, m19: String(g('Protocolo M19')), atendido: String(g('Atendido por')), obs: String(g('Observações da equipe')) }));
     });
   });
   return { itens: itens };
